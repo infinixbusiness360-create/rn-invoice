@@ -121,7 +121,7 @@
         </div>
         <div>
           <h1 class="text-sm font-bold leading-tight text-slate-900 sm:text-base">GST Invoice Generator</h1>
-          <p class="text-[11px] font-medium text-slate-500">Tax Invoice • CGST / SGST / IGST • <span class="font-bold text-emerald-700">v5.6</span></p>
+          <p class="text-[11px] font-medium text-slate-500">Tax Invoice • CGST / SGST / IGST • <span class="font-bold text-emerald-700">v5.7</span></p>
         </div>
       </div>
 
@@ -2713,6 +2713,7 @@ service cloud.firestore {
         `;
 
 
+        scheduleAutoDraftSave();
       }
 
       function clientKeyFor(buyer) {
@@ -3025,6 +3026,7 @@ service cloud.firestore {
       let autoDraftTimer = null;
       let autoDraftBootDone = false;
       let currentDraftId = null;
+      let isCurrentBillDirty = false;
 
       function getAllDraftsCount() {
         return savedDrafts.length + (activeAutoDraft ? 1 : 0);
@@ -3051,27 +3053,63 @@ service cloud.firestore {
         if (!s) return false;
         const bName = ((s.buyer && s.buyer.name) || '').trim();
         const hasRealBuyer = bName && bName !== 'Sample Customer';
+        const hasBuyerMeta = Boolean(
+          ((s.buyer && s.buyer.gstin) || '').trim() ||
+          ((s.buyer && s.buyer.phone) || '').trim() ||
+          (s.orderRef || '').trim()
+        );
         const hasItems = Array.isArray(s.items) && s.items.some((it) => {
           const nm = (it.name || '').trim();
-          return (nm && nm !== 'Handcrafted Resin Ganesha Idol (3.5 Inch)' && nm !== 'Wooden Tracing Board') || (Number(it.rate) > 0 && nm !== '');
+          const hasQty = it.qty !== '' && it.qty != null && Number(it.qty) > 0;
+          const hasRate = Number(it.rate) > 0;
+          return (nm && nm !== 'Handcrafted Resin Ganesha Idol (3.5 Inch)' && nm !== 'Wooden Tracing Board') || hasQty || hasRate;
         });
-        return Boolean(hasRealBuyer || hasItems);
+        return Boolean(hasRealBuyer || hasBuyerMeta || hasItems);
+      }
+
+      function saveAutoDraftSnapshotNow() {
+        if (!hasMeaningfulDraftContent(state)) return false;
+        const calc = calculateInvoice();
+        const snap = JSON.parse(JSON.stringify(state));
+        snap.draftId = currentDraftId || 'auto_draft_current';
+        snap.grandTotal = calc.grandTotal;
+        snap.draftSavedAt = new Date().toISOString();
+        activeAutoDraft = snap;
+        saveStorage(STORAGE_KEY_ACTIVE_DRAFT, activeAutoDraft);
+        updateDraftBadge();
+        return true;
+      }
+
+      function parkIncompleteIntoDraftsList() {
+        if (!isCurrentBillDirty || !hasMeaningfulDraftContent(state)) return false;
+        const calc = calculateInvoice();
+        const snap = JSON.parse(JSON.stringify(state));
+        const dId = currentDraftId || ('draft_' + Date.now() + '_' + Math.floor(Math.random() * 1000));
+        snap.draftId = dId;
+        snap.grandTotal = calc.grandTotal;
+        snap.draftSavedAt = new Date().toISOString();
+        const idx = savedDrafts.findIndex((d) => d.draftId === dId);
+        if (idx >= 0) {
+          savedDrafts[idx] = snap;
+        } else {
+          savedDrafts.unshift(snap);
+        }
+        saveStorage(STORAGE_KEY_DRAFTS, savedDrafts);
+        activeAutoDraft = null;
+        saveStorage(STORAGE_KEY_ACTIVE_DRAFT, null);
+        currentDraftId = null;
+        isCurrentBillDirty = false;
+        updateDraftBadge('Draft saved');
+        return true;
       }
 
       function scheduleAutoDraftSave() {
         if (!autoDraftBootDone) return;
+        isCurrentBillDirty = true;
         clearTimeout(autoDraftTimer);
         autoDraftTimer = setTimeout(() => {
-          if (!hasMeaningfulDraftContent(state)) return;
-          const calc = calculateInvoice();
-          const snap = JSON.parse(JSON.stringify(state));
-          snap.draftId = currentDraftId || 'auto_draft_current';
-          snap.grandTotal = calc.grandTotal;
-          snap.draftSavedAt = new Date().toISOString();
-          activeAutoDraft = snap;
-          saveStorage(STORAGE_KEY_ACTIVE_DRAFT, activeAutoDraft);
-          updateDraftBadge();
-        }, 700);
+          saveAutoDraftSnapshotNow();
+        }, 350);
       }
 
       function parkCurrentAsDraft() {
@@ -3098,6 +3136,7 @@ service cloud.firestore {
           saveStorage(STORAGE_KEY_DRAFTS, savedDrafts);
           currentDraftId = null;
         }
+        isCurrentBillDirty = false;
         activeAutoDraft = null;
         saveStorage(STORAGE_KEY_ACTIVE_DRAFT, null);
         updateDraftBadge('All saved');
@@ -3179,7 +3218,6 @@ service cloud.firestore {
         } else {
           showToast(`Saved ${snapshot.invoiceNo}`);
         }
-        scheduleAutoDraftSave();
       }
 
       function saveCurrentInvoice() {
@@ -3826,6 +3864,8 @@ service cloud.firestore {
 
         // Top Bar Buttons
         document.getElementById('btnNewInvoice').addEventListener('click', () => {
+          clearTimeout(autoDraftTimer);
+          const autoParked = parkIncompleteIntoDraftsList();
           const prevSeller = JSON.parse(JSON.stringify(state.seller));
           const prevBank = JSON.parse(JSON.stringify(state.bank));
           const prevSignatory = state.signatoryLabel;
@@ -3854,7 +3894,10 @@ service cloud.firestore {
             gstRate: 18
           }];
           syncInputsFromState();
-          showToast('Started a new invoice');
+          clearTimeout(autoDraftTimer);
+          isCurrentBillDirty = false;
+          currentDraftId = null;
+          showToast(autoParked ? 'Incomplete bill saved to Draft!' : 'Started a new invoice');
         });
 
         document.getElementById('btnSaveInvoice').addEventListener('click', saveCurrentInvoice);
@@ -4110,6 +4153,11 @@ service cloud.firestore {
             document.querySelectorAll('.accent-btn').forEach((b) => b.classList.remove('ring-2', 'ring-slate-400', 'ring-offset-1'));
             btn.classList.add('ring-2', 'ring-slate-400', 'ring-offset-1');
             renderPreview();
+      isCurrentBillDirty = false;
+      autoDraftBootDone = true;
+      updateDraftBadge();
+      window.addEventListener('pagehide', () => { if (isCurrentBillDirty) saveAutoDraftSnapshotNow(); });
+
           });
         });
 
