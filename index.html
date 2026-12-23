@@ -120,7 +120,7 @@
         </div>
         <div>
           <h1 class="text-sm font-bold leading-tight text-slate-900 sm:text-base">GST Invoice Generator</h1>
-          <p class="text-[11px] font-medium text-slate-500">Tax Invoice • CGST / SGST / IGST • <span class="font-bold text-emerald-700">v5.2</span></p>
+          <p class="text-[11px] font-medium text-slate-500">Tax Invoice • CGST / SGST / IGST • <span class="font-bold text-emerald-700">v5.3</span></p>
         </div>
       </div>
 
@@ -130,7 +130,7 @@
           <i data-lucide="file-plus-2" class="h-3.5 w-3.5"></i>
           <span>New</span>
         </button>
-        <button id="btnSaveInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
+        <button id="btnSaveInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
           <i data-lucide="save" class="h-3.5 w-3.5"></i>
           <span>Save</span>
         </button>
@@ -144,7 +144,7 @@
           <i data-lucide="cloud" class="h-3.5 w-3.5"></i>
           <span id="cloudStatusLabel">Cloud</span>
         </button>
-        <button id="btnTopBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100" title="Backup all records (share to Google Drive / WhatsApp or save JSON)">
+        <button id="btnTopBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700" title="Backup all records (share to Google Drive / WhatsApp or save JSON)">
           <i data-lucide="hard-drive-download" class="h-3.5 w-3.5"></i>
           <span>Backup</span>
         </button>
@@ -218,6 +218,7 @@
             <div>
               <label id="invoiceNoLabel" class="field-label" for="invoiceNo">Invoice No.</label>
               <input id="invoiceNo" type="text" class="input-field" placeholder="INV/2026-27/001" />
+              <div id="dupInvoiceWarning" class="mt-1.5 hidden rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900"></div>
             </div>
             <div>
               <label class="field-label" for="invoiceDate">Invoice Date</label>
@@ -558,7 +559,7 @@
           <p class="text-[11px] text-slate-500">Client-wise bills, directory &amp; JSON backup</p>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btnBackupJson" type="button" class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100" title="Download full JSON backup">
+          <button id="btnBackupJson" type="button" class="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700" title="Download full JSON backup">
             <i data-lucide="hard-drive-download" class="h-3.5 w-3.5"></i>
             Backup
           </button>
@@ -578,9 +579,12 @@
       </div>
 
       <!-- Tabs -->
-      <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 sm:px-5">
+      <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 sm:px-5">
         <button id="histTabInvoices" type="button" class="tab-active rounded-lg px-3 py-1.5 text-xs font-semibold transition">
           Invoices (<span id="tabInvoicesCount">0</span>)
+        </button>
+        <button id="histTabPi" type="button" class="tab-inactive rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          PI (<span id="tabPiCount">0</span>)
         </button>
         <button id="histTabClients" type="button" class="tab-inactive rounded-lg px-3 py-1.5 text-xs font-semibold transition">
           Clients (<span id="tabClientsCount">0</span>)
@@ -730,6 +734,33 @@
 
   <!-- Toast Container -->
   <div id="toast" class="no-print pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200"></div>
+
+
+  <!-- Duplicate Invoice Confirmation Modal -->
+  <div id="dupInvoiceModal" class="no-print fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-md overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-2xl">
+      <div class="flex items-start gap-3 border-b border-amber-200 bg-amber-50 px-5 py-4">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+          <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-amber-950">Invoice Number Already Exists</h3>
+          <p id="dupModalMessage" class="mt-1 text-xs leading-relaxed text-amber-900"></p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 bg-white px-5 py-3.5">
+        <button id="btnDupCancel" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          Cancel
+        </button>
+        <button id="btnDupRepeat" type="button" class="rounded-lg border border-amber-300 bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-200">
+          Repeat (New Copy)
+        </button>
+        <button id="btnDupReplace" type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+          Replace Existing
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script>
     (function () {
@@ -1947,6 +1978,7 @@ service cloud.firestore {
       function syncInputsFromState() {
         document.getElementById('docTitle').value = state.docTitle;
         document.getElementById('invoiceNo').value = state.invoiceNo;
+        updateDuplicateInvoiceWarning();
         document.getElementById('invoiceDate').value = state.invoiceDate;
         document.getElementById('dueDate').value = state.dueDate;
         document.getElementById('orderRef').value = state.orderRef;
@@ -2032,9 +2064,10 @@ service cloud.firestore {
               </button>
             </div>
             <div class="grid grid-cols-12 gap-2">
-              <div class="col-span-12 sm:col-span-8">
+              <div class="relative col-span-12 sm:col-span-8">
                 <label class="field-label">Description</label>
-                <input type="text" data-field="name" data-id="${escapeHtml(item.id)}" class="input-field item-input" value="${escapeHtml(item.name)}" placeholder="Product or service name" />
+                <input type="text" autocomplete="off" data-field="name" data-id="${escapeHtml(item.id)}" class="input-field item-input item-name-suggest" value="${escapeHtml(item.name)}" placeholder="Type product (e.g. Mahayogi, Ganesh, Krishna...)" />
+                <div class="product-suggest-box hidden absolute left-0 right-0 top-full z-40 mt-1 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg" data-suggest-for="${escapeHtml(item.id)}"></div>
               </div>
               <div class="col-span-6 sm:col-span-4">
                 <label class="field-label">HSN / SAC</label>
@@ -2641,6 +2674,8 @@ service cloud.firestore {
       function getFilteredInvoices() {
         const q = (histSearchQuery || '').trim().toLowerCase();
         return savedInvoices.filter((inv) => {
+          if (activeHistTab === 'pi' && !isProformaDoc(inv)) return false;
+          if (activeHistTab === 'invoices' && isProformaDoc(inv)) return false;
           if (histClientFilterVal) {
             if (clientKeyFor(inv.buyer) !== histClientFilterVal) return false;
           }
@@ -2706,12 +2741,21 @@ service cloud.firestore {
         return true;
       }
 
+      function isProformaDoc(inv) {
+        return ((inv && inv.docTitle) || '').toUpperCase() === 'PROFORMA INVOICE';
+      }
+
       function updateHistoryBadge() {
         syncClientsFromInvoices();
+        const total = savedInvoices.length;
+        const piCount = savedInvoices.filter(isProformaDoc).length;
+        const invCount = total - piCount;
         const badge = document.getElementById('historyCount');
-        if (badge) badge.textContent = String(savedInvoices.length);
+        if (badge) badge.textContent = String(total);
         const tInv = document.getElementById('tabInvoicesCount');
-        if (tInv) tInv.textContent = String(savedInvoices.length);
+        if (tInv) tInv.textContent = String(invCount);
+        const tPi = document.getElementById('tabPiCount');
+        if (tPi) tPi.textContent = String(piCount);
         const tCli = document.getElementById('tabClientsCount');
         if (tCli) tCli.textContent = String(savedClients.length);
         populateSavedInvoicesDatalist();
@@ -2741,14 +2785,17 @@ service cloud.firestore {
         populateHistClientFilter();
 
         const tabInv = document.getElementById('histTabInvoices');
+        const tabPi = document.getElementById('histTabPi');
         const tabCli = document.getElementById('histTabClients');
         const filterBar = document.getElementById('histFilterBar');
         const invList = document.getElementById('historyList');
         const cliList = document.getElementById('clientsList');
 
+        if (tabInv) tabInv.className = (activeHistTab === 'invoices' ? 'tab-active' : 'tab-inactive') + ' rounded-lg px-3 py-1.5 text-xs font-semibold transition';
+        if (tabPi) tabPi.className = (activeHistTab === 'pi' ? 'tab-active' : 'tab-inactive') + ' rounded-lg px-3 py-1.5 text-xs font-semibold transition';
+        if (tabCli) tabCli.className = (activeHistTab === 'clients' ? 'tab-active' : 'tab-inactive') + ' rounded-lg px-3 py-1.5 text-xs font-semibold transition';
+
         if (activeHistTab === 'clients') {
-          tabInv.className = 'tab-inactive rounded-lg px-3 py-1.5 text-xs font-semibold transition';
-          tabCli.className = 'tab-active rounded-lg px-3 py-1.5 text-xs font-semibold transition';
           filterBar.classList.add('hidden');
           invList.classList.add('hidden');
           cliList.classList.remove('hidden');
@@ -2779,8 +2826,6 @@ service cloud.firestore {
           return;
         }
 
-        tabInv.className = 'tab-active rounded-lg px-3 py-1.5 text-xs font-semibold transition';
-        tabCli.className = 'tab-inactive rounded-lg px-3 py-1.5 text-xs font-semibold transition';
         filterBar.classList.remove('hidden');
         invList.classList.remove('hidden');
         cliList.classList.add('hidden');
@@ -2818,9 +2863,52 @@ service cloud.firestore {
         `).join('');
       }
 
-      function saveCurrentInvoice() {
+      function findDuplicateInvoice(invNo, currentId) {
+        const raw = (invNo || '').trim().toLowerCase();
+        if (!raw) return null;
+        const compact = raw.replace(/\s+/g, '');
+        const numMatch = raw.match(/(\d+)\s*$/);
+        const rawNum = numMatch ? numMatch[1].replace(/^0+/, '') || '0' : null;
+        return savedInvoices.find((x) => {
+          if (x.id === currentId) return false;
+          const xRaw = ((x.invoiceNo || '')).trim().toLowerCase();
+          if (!xRaw) return false;
+          if (xRaw === raw || xRaw.replace(/\s+/g, '') === compact) return true;
+          // Also catch same numeric suffix within the same doc type (e.g., INV/2026-27/124 vs INV-124)
+          if (rawNum && x.docTitle === state.docTitle) {
+            const xm = xRaw.match(/(\d+)\s*$/);
+            const xNum = xm ? xm[1].replace(/^0+/, '') || '0' : null;
+            if (xNum && xNum === rawNum) return true;
+          }
+          return false;
+        }) || null;
+      }
+
+      function updateDuplicateInvoiceWarning() {
+        const el = document.getElementById('dupInvoiceWarning');
+        if (!el) return;
+        const dup = findDuplicateInvoice(state.invoiceNo, state.id);
+        if (!dup) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        const buyer = (dup.buyer && dup.buyer.name) || 'Saved Customer';
+        el.innerHTML = `<strong>Warning:</strong> Number <strong>${escapeHtml(dup.invoiceNo)}</strong> already <strong>${escapeHtml(buyer)}</strong> ke naam se saved hai. Save karne par Replace/Repeat option milega.`;
+        el.classList.remove('hidden');
+      }
+
+      let pendingDupMatch = null;
+      function commitSaveInvoice(mode, targetDup) {
         const calc = calculateInvoice();
         const snapshot = JSON.parse(JSON.stringify(state));
+        if (mode === 'replace' && targetDup) {
+          snapshot.id = targetDup.id;
+          state.id = targetDup.id;
+        } else if (mode === 'repeat') {
+          snapshot.id = 'inv_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+          state.id = snapshot.id;
+        }
         snapshot.grandTotal = calc.grandTotal;
         snapshot.totalTax = calc.totalTax;
         snapshot.taxableValue = calc.subtotalTaxable;
@@ -2836,7 +2924,108 @@ service cloud.firestore {
         cloudSaveInvoice(snapshot);
         upsertClientFromBuyer(state.buyer, false);
         updateHistoryBadge();
-        showToast(`Saved ${snapshot.invoiceNo}`);
+        updateDuplicateInvoiceWarning();
+        if (mode === 'replace') {
+          showToast(`Replaced ${snapshot.invoiceNo}`);
+        } else if (mode === 'repeat') {
+          showToast(`Saved repeat copy: ${snapshot.invoiceNo}`);
+        } else {
+          showToast(`Saved ${snapshot.invoiceNo}`);
+        }
+      }
+
+      function saveCurrentInvoice() {
+        const dup = findDuplicateInvoice(state.invoiceNo, state.id);
+        if (dup) {
+          pendingDupMatch = dup;
+          const buyer = (dup.buyer && dup.buyer.name) || 'Saved Customer';
+          const msg = document.getElementById('dupModalMessage');
+          if (msg) {
+            msg.innerHTML = `<strong>${escapeHtml(dup.invoiceNo)}</strong> pehle se <strong>${escapeHtml(buyer)}</strong> ke naam se saved hai. Kya aap is file ko <strong>Replace</strong> karna chahte hain ya <strong>Repeat (New Copy)</strong> save karna chahte hain?`;
+          }
+          const modal = document.getElementById('dupInvoiceModal');
+          if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+          }
+          return;
+        }
+        commitSaveInvoice('normal', null);
+      }
+
+      // Product auto-suggest catalog (generic starter names + dynamic live learning from savedInvoices)
+      const STARTER_PRODUCTS = [
+        { name: 'Mahayogi Figurine', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Mahayogi Idol', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Meditation Hanuman', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Hanuman Idol', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Ganesh Idol', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Bal Ganesha Figurine', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Bal Krishna Blue', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Bal Krishna Off White', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Krishna Idol', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Buddha Figurine', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Glass Shivling', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Khatu Shyam Figurine', hsn: '3926', unit: 'PCS', gstRate: 18 },
+        { name: 'Resin Pots', hsn: '3926', unit: 'PCS', gstRate: 18 }
+      ];
+
+      function getProductCatalog() {
+        const map = new Map();
+        STARTER_PRODUCTS.forEach((p) => {
+          map.set(p.name.toLowerCase(), Object.assign({}, p, { hasSavedRate: false }));
+        });
+        // Saved invoices override starter entries with user's latest used rate/HSN/unit/GST
+        for (let i = savedInvoices.length - 1; i >= 0; i--) {
+          const inv = savedInvoices[i];
+          if (!inv || !Array.isArray(inv.items)) continue;
+          inv.items.forEach((it) => {
+            const nm = (it.name || '').trim();
+            if (!nm) return;
+            map.set(nm.toLowerCase(), {
+              name: nm,
+              hsn: (it.hsn || '3926').trim(),
+              unit: (it.unit || 'PCS').trim(),
+              rate: Number(it.rate) || 0,
+              gstRate: Number(it.gstRate) || 18,
+              hasSavedRate: (Number(it.rate) || 0) > 0
+            });
+          });
+        }
+        return Array.from(map.values());
+      }
+
+      function renderProductSuggestionsFor(inputEl) {
+        if (!inputEl) return;
+        const itemId = inputEl.getAttribute('data-id');
+        const box = inputEl.parentElement && inputEl.parentElement.querySelector('.product-suggest-box');
+        if (!box) return;
+        const q = (inputEl.value || '').trim().toLowerCase();
+        if (!q) {
+          box.classList.add('hidden');
+          box.innerHTML = '';
+          return;
+        }
+        const catalog = getProductCatalog();
+        const matches = catalog.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 8);
+        if (matches.length === 0) {
+          box.classList.add('hidden');
+          box.innerHTML = '';
+          return;
+        }
+        box.innerHTML = matches.map((p) => `
+          <button type="button" class="product-suggest-item flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left text-xs last:border-b-0 hover:bg-emerald-50"
+            data-item-id="${escapeHtml(itemId)}"
+            data-p-name="${escapeHtml(p.name)}"
+            data-p-hsn="${escapeHtml(p.hsn || '3926')}"
+            data-p-unit="${escapeHtml(p.unit || 'PCS')}"
+            data-p-gst="${escapeHtml(String(p.gstRate || 18))}"
+            data-p-rate="${escapeHtml(p.hasSavedRate ? String(p.rate) : '')}">
+            <span class="font-semibold text-slate-800">${escapeHtml(p.name)}</span>
+            <span class="shrink-0 text-[10px] font-medium text-slate-500">HSN ${escapeHtml(p.hsn || '3926')}${p.hasSavedRate ? ' · ₹' + escapeHtml(String(p.rate)) : ''}</span>
+          </button>
+        `).join('');
+        box.classList.remove('hidden');
       }
 
       function exportHistoryCsv() {
@@ -3307,7 +3496,31 @@ service cloud.firestore {
           } else {
             item[field] = target.value;
           }
+          if (field === 'name') {
+            renderProductSuggestionsFor(target);
+          }
           renderPreview();
+        });
+        itemsContainer.addEventListener('mousedown', (e) => {
+          const btn = e.target.closest('.product-suggest-item');
+          if (!btn) return;
+          e.preventDefault();
+          const itemId = btn.getAttribute('data-item-id');
+          const item = state.items.find((x) => x.id === itemId);
+          if (!item) return;
+          item.name = btn.getAttribute('data-p-name') || item.name;
+          item.hsn = btn.getAttribute('data-p-hsn') || '3926';
+          item.unit = btn.getAttribute('data-p-unit') || 'PCS';
+          item.gstRate = Number(btn.getAttribute('data-p-gst')) || 18;
+          const rStr = btn.getAttribute('data-p-rate');
+          if (rStr) item.rate = Number(rStr) || item.rate;
+          renderItemsEditor();
+          renderPreview();
+        });
+        itemsContainer.addEventListener('focusout', (e) => {
+          if (!e.target.classList.contains('item-name-suggest')) return;
+          const box = e.target.parentElement && e.target.parentElement.querySelector('.product-suggest-box');
+          if (box) setTimeout(() => box.classList.add('hidden'), 180);
         });
         itemsContainer.addEventListener('change', (e) => {
           const target = e.target;
@@ -3337,7 +3550,7 @@ service cloud.firestore {
           state.items.push({
             id: 'item_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
             name: '',
-            hsn: '',
+            hsn: '3926',
             qty: 1,
             unit: 'PCS',
             rate: 0,
@@ -3383,7 +3596,7 @@ service cloud.firestore {
           state.items = [{
             id: 'item_' + Date.now(),
             name: '',
-            hsn: '',
+            hsn: '3926',
             qty: 1,
             unit: 'PCS',
             rate: 0,
@@ -3395,6 +3608,31 @@ service cloud.firestore {
         });
 
         document.getElementById('btnSaveInvoice').addEventListener('click', saveCurrentInvoice);
+        document.getElementById('invoiceNo').addEventListener('input', () => updateDuplicateInvoiceWarning());
+        document.getElementById('docTitle').addEventListener('change', () => updateDuplicateInvoiceWarning());
+        const dupModalEl = document.getElementById('dupInvoiceModal');
+        const closeDupModal = () => {
+          if (dupModalEl) {
+            dupModalEl.classList.add('hidden');
+            dupModalEl.classList.remove('flex');
+          }
+          pendingDupMatch = null;
+        };
+        document.getElementById('btnDupCancel').addEventListener('click', closeDupModal);
+        document.getElementById('btnDupReplace').addEventListener('click', () => {
+          const target = pendingDupMatch;
+          closeDupModal();
+          commitSaveInvoice('replace', target);
+        });
+        document.getElementById('btnDupRepeat').addEventListener('click', () => {
+          closeDupModal();
+          commitSaveInvoice('repeat', null);
+        });
+        if (dupModalEl) {
+          dupModalEl.addEventListener('click', (e) => {
+            if (e.target === dupModalEl) closeDupModal();
+          });
+        }
         document.getElementById('btnDownloadHtml').addEventListener('click', downloadStandaloneHtml);
         document.getElementById('btnPrintInvoice').addEventListener('click', () => {
           const previewPanel = document.getElementById('previewPanel');
@@ -3459,6 +3697,10 @@ service cloud.firestore {
 
         document.getElementById('histTabInvoices').addEventListener('click', () => {
           activeHistTab = 'invoices';
+          renderHistoryModal();
+        });
+        document.getElementById('histTabPi').addEventListener('click', () => {
+          activeHistTab = 'pi';
           renderHistoryModal();
         });
         document.getElementById('histTabClients').addEventListener('click', () => {
