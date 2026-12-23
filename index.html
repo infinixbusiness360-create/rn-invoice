@@ -112,60 +112,83 @@
 </head>
 <body class="min-h-screen antialiased">
   <!-- Top App Bar -->
-  <header class="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+  <header class="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur">
+    <!-- Row 1: Brand + Primary Actions -->
     <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
       <div class="flex items-center gap-2.5">
-        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white shadow-sm">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
           <i data-lucide="receipt-indian-rupee" class="h-5 w-5"></i>
         </div>
         <div>
           <h1 class="text-sm font-bold leading-tight text-slate-900 sm:text-base">GST Invoice Generator</h1>
-          <p class="text-[11px] font-medium text-slate-500">Tax Invoice • CGST / SGST / IGST • <span class="font-bold text-emerald-700">v5.3</span></p>
+          <p class="text-[11px] font-medium text-slate-500">Tax Invoice • CGST / SGST / IGST • <span class="font-bold text-emerald-700">v5.4</span></p>
         </div>
       </div>
 
-      <!-- Actions -->
-      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <button id="btnNewInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-          <i data-lucide="file-plus-2" class="h-3.5 w-3.5"></i>
-          <span>New</span>
-        </button>
-        <button id="btnSaveInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
-          <i data-lucide="save" class="h-3.5 w-3.5"></i>
-          <span>Save</span>
-        </button>
-        <button id="btnOpenHistory" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-          <i data-lucide="history" class="h-3.5 w-3.5"></i>
-          <span>History</span>
-          <span id="historyCount" class="rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">0</span>
-        </button>
+      <!-- Primary Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
         <button id="btnOpenCloudSync" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" title="Cloud Sync (Phone + Laptop Auto-Sync & Login)">
           <span id="cloudStatusDot" class="h-2 w-2 rounded-full bg-slate-400"></span>
           <i data-lucide="cloud" class="h-3.5 w-3.5"></i>
           <span id="cloudStatusLabel">Cloud</span>
         </button>
-        <button id="btnTopBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700" title="Backup all records (share to Google Drive / WhatsApp or save JSON)">
-          <i data-lucide="hard-drive-download" class="h-3.5 w-3.5"></i>
-          <span>Backup</span>
+        <button id="btnSaveInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700">
+          <i data-lucide="save" class="h-3.5 w-3.5"></i>
+          <span>Save</span>
         </button>
-        <label for="topRestoreJsonInput" class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" title="Restore all records from JSON backup">
-          <i data-lucide="hard-drive-upload" class="h-3.5 w-3.5"></i>
-          <span>Restore</span>
-          <input id="topRestoreJsonInput" type="file" accept=".json,application/json" class="hidden" />
-        </label>
-        <button id="btnPrintInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800" title="Save as crisp A4 PDF with QR code & clickable UPI link">
+        <button id="btnPrintInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800" title="Save as crisp A4 PDF with QR code & clickable UPI link">
           <i data-lucide="file-down" class="h-3.5 w-3.5"></i>
           <span>Save as PDF</span>
-        </button>
-        <button id="btnDownloadHtml" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" title="Download standalone printable invoice HTML">
-          <i data-lucide="download" class="h-3.5 w-3.5"></i>
-          <span class="hidden sm:inline">HTML</span>
         </button>
       </div>
     </div>
 
+    <!-- Row 2: Clean Grouped Secondary Toolbar -->
+    <div class="border-t border-slate-100 bg-slate-50/90">
+      <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-5">
+        <!-- Left Group: Create, Drafts & Records -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btnNewInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
+            <i data-lucide="file-plus-2" class="h-3.5 w-3.5"></i>
+            <span>New</span>
+          </button>
+          <button id="btnOpenDrafts" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 transition hover:bg-amber-100" title="Incomplete bills auto-save here as Draft">
+            <i data-lucide="file-clock" class="h-3.5 w-3.5"></i>
+            <span>Draft</span>
+            <span id="draftCount" class="rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">0</span>
+          </button>
+          <button id="btnOpenHistory" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
+            <i data-lucide="history" class="h-3.5 w-3.5"></i>
+            <span>History</span>
+            <span id="historyCount" class="rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">0</span>
+          </button>
+          <span id="autoDraftStatus" class="hidden items-center gap-1 rounded-full bg-amber-100/80 px-2 py-0.5 text-[10px] font-semibold text-amber-800 sm:inline-flex">
+            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+            <span id="autoDraftStatusText">Auto-draft ready</span>
+          </span>
+        </div>
+
+        <!-- Right Group: Data & Export -->
+        <div class="flex items-center gap-1.5">
+          <button id="btnTopBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700" title="Backup all records (share to Google Drive / WhatsApp or save JSON)">
+            <i data-lucide="hard-drive-download" class="h-3.5 w-3.5"></i>
+            <span>Backup</span>
+          </button>
+          <label for="topRestoreJsonInput" class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100" title="Restore all records from JSON backup">
+            <i data-lucide="hard-drive-upload" class="h-3.5 w-3.5"></i>
+            <span>Restore</span>
+            <input id="topRestoreJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="btnDownloadHtml" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100" title="Download standalone printable invoice HTML">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i>
+            <span class="hidden sm:inline">HTML</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Mobile / Tablet View Switcher -->
-    <div class="mx-auto flex max-w-[1440px] gap-2 border-t border-slate-100 px-3 py-2 lg:hidden sm:px-5">
+    <div class="mx-auto flex max-w-[1440px] gap-2 border-t border-slate-200/80 bg-white px-3 py-2 lg:hidden sm:px-5">
       <button id="tabEditor" type="button" class="tab-active flex-1 rounded-lg py-1.5 text-xs font-semibold transition">
         Edit Details
       </button>
@@ -736,6 +759,29 @@
   <div id="toast" class="no-print pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200"></div>
 
 
+
+  <!-- Drafts Modal -->
+  <div id="draftsModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs sm:p-4">
+    <div class="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-3 sm:px-5">
+        <div>
+          <h3 class="text-base font-bold text-amber-950">Drafts (Incomplete Bills)</h3>
+          <p class="text-[11px] text-amber-800">Aapke adhure bills yahan automatically save hote rehte hain.</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btnParkCurrentDraft" type="button" class="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-amber-700">
+            <i data-lucide="bookmark-plus" class="h-3.5 w-3.5"></i>
+            Save Current as Draft
+          </button>
+          <button id="btnCloseDrafts" type="button" class="rounded-lg border border-amber-200 bg-white p-1.5 text-amber-900 hover:bg-amber-100" aria-label="Close drafts">
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </div>
+      <div id="draftsList" class="flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5"></div>
+    </div>
+  </div>
+
   <!-- Duplicate Invoice Confirmation Modal -->
   <div id="dupInvoiceModal" class="no-print fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
     <div class="w-full max-w-md overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-2xl">
@@ -1190,6 +1236,8 @@ const RN_QR = (function () {
       const STORAGE_KEY_HISTORY = 'gst_inv_history_v1';
       const STORAGE_KEY_SELLER = 'gst_inv_seller_default_v2';
       const STORAGE_KEY_CLIENTS = 'gst_inv_clients_v1';
+      const STORAGE_KEY_ACTIVE_DRAFT = 'gst_inv_active_draft_v1';
+      const STORAGE_KEY_DRAFTS = 'gst_inv_drafts_v1';
       const STORAGE_KEY_FIREBASE = 'gst_inv_firebase_config_v1';
 
       // Optional: Paste your Firebase Web App config here before uploading to Netlify
@@ -1498,7 +1546,9 @@ service cloud.firestore {
           });
           savedInvoices = merged;
           saveStorage(STORAGE_KEY_HISTORY, savedInvoices);
-          updateHistoryBadge();
+          updateDraftBadge();
+      autoDraftBootDone = true;
+      updateHistoryBadge();
           const modal = document.getElementById('historyModal');
           if (modal && !modal.classList.contains('hidden')) renderHistoryModal();
           cloudMarkSynced();
@@ -2899,6 +2949,132 @@ service cloud.firestore {
       }
 
       let pendingDupMatch = null;
+      let savedDrafts = loadStorage(STORAGE_KEY_DRAFTS, []);
+      if (!Array.isArray(savedDrafts)) savedDrafts = [];
+      let activeAutoDraft = loadStorage(STORAGE_KEY_ACTIVE_DRAFT, null);
+      let autoDraftTimer = null;
+      let autoDraftBootDone = false;
+      let currentDraftId = null;
+
+      function getAllDraftsCount() {
+        return savedDrafts.length + (activeAutoDraft ? 1 : 0);
+      }
+
+      function updateDraftBadge(statusMsg) {
+        const cntEl = document.getElementById('draftCount');
+        if (cntEl) cntEl.textContent = String(getAllDraftsCount());
+        const stEl = document.getElementById('autoDraftStatusText');
+        const pillEl = document.getElementById('autoDraftStatus');
+        if (statusMsg && stEl) {
+          stEl.textContent = statusMsg;
+          if (pillEl) pillEl.classList.remove('hidden');
+        } else if (activeAutoDraft && stEl) {
+          const dt = new Date(activeAutoDraft.draftSavedAt || Date.now());
+          const hh = String(dt.getHours()).padStart(2, '0');
+          const mm = String(dt.getMinutes()).padStart(2, '0');
+          stEl.textContent = `Draft saved ${hh}:${mm}`;
+          if (pillEl) pillEl.classList.remove('hidden');
+        }
+      }
+
+      function hasMeaningfulDraftContent(s) {
+        if (!s) return false;
+        const bName = ((s.buyer && s.buyer.name) || '').trim();
+        const hasRealBuyer = bName && bName !== 'Sample Customer';
+        const hasItems = Array.isArray(s.items) && s.items.some((it) => {
+          const nm = (it.name || '').trim();
+          return (nm && nm !== 'Handcrafted Resin Ganesha Idol (3.5 Inch)' && nm !== 'Wooden Tracing Board') || (Number(it.rate) > 0 && nm !== '');
+        });
+        return Boolean(hasRealBuyer || hasItems);
+      }
+
+      function scheduleAutoDraftSave() {
+        if (!autoDraftBootDone) return;
+        clearTimeout(autoDraftTimer);
+        autoDraftTimer = setTimeout(() => {
+          if (!hasMeaningfulDraftContent(state)) return;
+          const calc = calculateInvoice();
+          const snap = JSON.parse(JSON.stringify(state));
+          snap.draftId = currentDraftId || 'auto_draft_current';
+          snap.grandTotal = calc.grandTotal;
+          snap.draftSavedAt = new Date().toISOString();
+          activeAutoDraft = snap;
+          saveStorage(STORAGE_KEY_ACTIVE_DRAFT, activeAutoDraft);
+          updateDraftBadge();
+        }, 700);
+      }
+
+      function parkCurrentAsDraft() {
+        const calc = calculateInvoice();
+        const snap = JSON.parse(JSON.stringify(state));
+        snap.draftId = 'draft_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        snap.grandTotal = calc.grandTotal;
+        snap.draftSavedAt = new Date().toISOString();
+        savedDrafts.unshift(snap);
+        saveStorage(STORAGE_KEY_DRAFTS, savedDrafts);
+        // Clear active auto-draft since it's now parked
+        activeAutoDraft = null;
+        currentDraftId = snap.draftId;
+        saveStorage(STORAGE_KEY_ACTIVE_DRAFT, null);
+        updateDraftBadge('Saved to Drafts');
+        renderDraftsModal();
+        showToast(`Saved draft: ${snap.invoiceNo || 'Untitled'}`);
+      }
+
+      function clearAutoDraftAfterOfficialSave() {
+        clearTimeout(autoDraftTimer);
+        if (currentDraftId) {
+          savedDrafts = savedDrafts.filter((d) => d.draftId !== currentDraftId);
+          saveStorage(STORAGE_KEY_DRAFTS, savedDrafts);
+          currentDraftId = null;
+        }
+        activeAutoDraft = null;
+        saveStorage(STORAGE_KEY_ACTIVE_DRAFT, null);
+        updateDraftBadge('All saved');
+      }
+
+      function renderDraftsModal() {
+        const listEl = document.getElementById('draftsList');
+        if (!listEl) return;
+        const rows = [];
+        if (activeAutoDraft) {
+          rows.push({ isAuto: true, d: activeAutoDraft });
+        }
+        savedDrafts.forEach((d) => rows.push({ isAuto: false, d }));
+
+        if (rows.length === 0) {
+          listEl.innerHTML = `<div class="rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-8 text-center text-sm text-amber-900">Koi incomplete draft nahi hai. Jab bhi aap bill banana shuru karenge, woh yahan automatically save ho jayega.</div>`;
+          return;
+        }
+        listEl.innerHTML = rows.map(({ isAuto, d }) => {
+          const buyer = (d.buyer && d.buyer.name) || 'Unnamed Customer';
+          const dt = d.draftSavedAt ? new Date(d.draftSavedAt) : null;
+          const timeStr = dt ? dt.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+          const itemCnt = Array.isArray(d.items) ? d.items.length : 0;
+          const totalStr = '₹' + (Number(d.grandTotal) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+          const badge = isAuto
+            ? '<span class="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">AUTO-SAVED</span>'
+            : '<span class="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">SAVED DRAFT</span>';
+          const keyAttr = isAuto ? '__AUTO__' : escapeHtml(d.draftId || '');
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border ${isAuto ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50/70'} p-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-bold text-slate-900">${escapeHtml(d.invoiceNo || 'Untitled')}</span>
+                  ${badge}
+                </div>
+                <div class="mt-0.5 text-xs font-medium text-slate-700">${escapeHtml(buyer)}</div>
+                <div class="mt-0.5 text-[11px] text-slate-500">${itemCnt} item(s) • ${totalStr}${timeStr ? ' • ' + escapeHtml(timeStr) : ''}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="draft-resume-btn rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-700" data-draft-key="${keyAttr}">Resume</button>
+                <button type="button" class="draft-del-btn rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100" data-draft-key="${keyAttr}">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
       function commitSaveInvoice(mode, targetDup) {
         const calc = calculateInvoice();
         const snapshot = JSON.parse(JSON.stringify(state));
@@ -2923,6 +3099,7 @@ service cloud.firestore {
         saveStorage(STORAGE_KEY_HISTORY, savedInvoices);
         cloudSaveInvoice(snapshot);
         upsertClientFromBuyer(state.buyer, false);
+        clearAutoDraftAfterOfficialSave();
         updateHistoryBadge();
         updateDuplicateInvoiceWarning();
         if (mode === 'replace') {
@@ -2932,6 +3109,7 @@ service cloud.firestore {
         } else {
           showToast(`Saved ${snapshot.invoiceNo}`);
         }
+        scheduleAutoDraftSave();
       }
 
       function saveCurrentInvoice() {
@@ -3659,6 +3837,58 @@ service cloud.firestore {
 
         // History Modal
         const modal = document.getElementById('historyModal');
+        const draftsModalEl = document.getElementById('draftsModal');
+        const closeDraftsModal = () => {
+          if (draftsModalEl) {
+            draftsModalEl.classList.add('hidden');
+            draftsModalEl.classList.remove('flex');
+          }
+        };
+        document.getElementById('btnOpenDrafts').addEventListener('click', () => {
+          renderDraftsModal();
+          if (draftsModalEl) {
+            draftsModalEl.classList.remove('hidden');
+            draftsModalEl.classList.add('flex');
+          }
+          if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        });
+        document.getElementById('btnCloseDrafts').addEventListener('click', closeDraftsModal);
+        document.getElementById('btnParkCurrentDraft').addEventListener('click', parkCurrentAsDraft);
+        if (draftsModalEl) {
+          draftsModalEl.addEventListener('click', (e) => {
+            if (e.target === draftsModalEl) closeDraftsModal();
+          });
+        }
+        document.getElementById('draftsList').addEventListener('click', (e) => {
+          const resBtn = e.target.closest('.draft-resume-btn');
+          const delBtn = e.target.closest('.draft-del-btn');
+          if (resBtn) {
+            const key = resBtn.getAttribute('data-draft-key');
+            const found = key === '__AUTO__' ? activeAutoDraft : savedDrafts.find((d) => d.draftId === key);
+            if (!found) return;
+            state = JSON.parse(JSON.stringify(found));
+            if (state.seller && !state.seller.logo) state.seller.logo = (loadStorage(STORAGE_KEY_SELLER, {}) || {}).logo || DEFAULT_LOGO_URI;
+            currentDraftId = key === '__AUTO__' ? null : key;
+            syncInputsFromState();
+            renderItemsEditor();
+            renderPreview();
+            closeDraftsModal();
+            showToast(`Resumed draft: ${state.invoiceNo || 'Untitled'}`);
+          } else if (delBtn) {
+            const key = delBtn.getAttribute('data-draft-key');
+            if (key === '__AUTO__') {
+              activeAutoDraft = null;
+              saveStorage(STORAGE_KEY_ACTIVE_DRAFT, null);
+            } else {
+              savedDrafts = savedDrafts.filter((d) => d.draftId !== key);
+              saveStorage(STORAGE_KEY_DRAFTS, savedDrafts);
+              if (currentDraftId === key) currentDraftId = null;
+            }
+            updateDraftBadge();
+            renderDraftsModal();
+            showToast('Draft deleted');
+          }
+        });
         document.getElementById('btnOpenHistory').addEventListener('click', () => {
           renderHistoryModal();
           modal.classList.remove('hidden');
