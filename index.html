@@ -1,0 +1,3737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GST Invoice Generator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Firebase SDK (compat v10.14.1 for Cloud Auto-Sync & Auth) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .invoice-paper {
+      background: #ffffff;
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06);
+      font-variant-numeric: tabular-nums;
+    }
+    .input-field {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.85rem;
+      line-height: 1.25rem;
+      color: #0f172a;
+      background: #ffffff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .field-label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 0.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .tab-active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .tab-inactive {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+    }
+    .print-exact {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      *, *::before, *::after {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-shell {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      .print-panel {
+        display: block !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+      .invoice-paper {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        border: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top App Bar -->
+  <header class="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white shadow-sm">
+          <i data-lucide="receipt-indian-rupee" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold leading-tight text-slate-900 sm:text-base">GST Invoice Generator</h1>
+          <p class="text-[11px] font-medium text-slate-500">Tax Invoice • CGST / SGST / IGST • <span class="font-bold text-emerald-700">v5.2</span></p>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btnNewInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+          <i data-lucide="file-plus-2" class="h-3.5 w-3.5"></i>
+          <span>New</span>
+        </button>
+        <button id="btnSaveInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
+          <i data-lucide="save" class="h-3.5 w-3.5"></i>
+          <span>Save</span>
+        </button>
+        <button id="btnOpenHistory" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+          <i data-lucide="history" class="h-3.5 w-3.5"></i>
+          <span>History</span>
+          <span id="historyCount" class="rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">0</span>
+        </button>
+        <button id="btnOpenCloudSync" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" title="Cloud Sync (Phone + Laptop Auto-Sync & Login)">
+          <span id="cloudStatusDot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+          <i data-lucide="cloud" class="h-3.5 w-3.5"></i>
+          <span id="cloudStatusLabel">Cloud</span>
+        </button>
+        <button id="btnTopBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100" title="Backup all records (share to Google Drive / WhatsApp or save JSON)">
+          <i data-lucide="hard-drive-download" class="h-3.5 w-3.5"></i>
+          <span>Backup</span>
+        </button>
+        <label for="topRestoreJsonInput" class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" title="Restore all records from JSON backup">
+          <i data-lucide="hard-drive-upload" class="h-3.5 w-3.5"></i>
+          <span>Restore</span>
+          <input id="topRestoreJsonInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btnPrintInvoice" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800" title="Save as crisp A4 PDF with QR code & clickable UPI link">
+          <i data-lucide="file-down" class="h-3.5 w-3.5"></i>
+          <span>Save as PDF</span>
+        </button>
+        <button id="btnDownloadHtml" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" title="Download standalone printable invoice HTML">
+          <i data-lucide="download" class="h-3.5 w-3.5"></i>
+          <span class="hidden sm:inline">HTML</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile / Tablet View Switcher -->
+    <div class="mx-auto flex max-w-[1440px] gap-2 border-t border-slate-100 px-3 py-2 lg:hidden sm:px-5">
+      <button id="tabEditor" type="button" class="tab-active flex-1 rounded-lg py-1.5 text-xs font-semibold transition">
+        Edit Details
+      </button>
+      <button id="tabPreview" type="button" class="tab-inactive flex-1 rounded-lg py-1.5 text-xs font-semibold transition">
+        Invoice Preview
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="print-shell mx-auto max-w-[1440px] px-3 py-4 sm:px-5 lg:py-5">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+
+      <!-- Left Column: Editor -->
+      <section id="editorPanel" class="no-print space-y-4 lg:col-span-5 xl:col-span-5">
+
+        <!-- Tax Mode Status Banner -->
+        <div id="taxModeBanner" class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <i data-lucide="check" class="h-3.5 w-3.5"></i>
+            </span>
+            <div>
+              <p id="taxModeTitle" class="font-bold text-emerald-900">Intra-State Supply (CGST + SGST)</p>
+              <p id="taxModeSub" class="text-[11px] text-emerald-700">Seller (07) and Place of Supply (07) are in the same state.</p>
+            </div>
+          </div>
+          <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+            <input id="taxInclusiveToggle" type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span>Tax Incl.</span>
+          </label>
+        </div>
+
+        <!-- Invoice Meta Card -->
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
+              <i data-lucide="file-text" class="h-4 w-4 text-slate-500"></i>
+              Invoice Details
+            </h2>
+            <select id="docTitle" class="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">
+              <option value="TAX INVOICE">Tax Invoice</option>
+              <option value="BILL OF SUPPLY">Bill of Supply</option>
+              <option value="PROFORMA INVOICE">Proforma Invoice</option>
+              <option value="DELIVERY CHALLAN">Delivery Challan</option>
+              <option value="CREDIT NOTE">Credit Note</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label id="invoiceNoLabel" class="field-label" for="invoiceNo">Invoice No.</label>
+              <input id="invoiceNo" type="text" class="input-field" placeholder="INV/2026-27/001" />
+            </div>
+            <div>
+              <label class="field-label" for="invoiceDate">Invoice Date</label>
+              <input id="invoiceDate" type="date" class="input-field" />
+            </div>
+            <div>
+              <label class="field-label" for="dueDate">Due Date (Optional)</label>
+              <input id="dueDate" type="date" class="input-field" />
+            </div>
+            <div>
+              <label class="field-label" for="orderRef">Order / PO Ref.</label>
+              <input id="orderRef" type="text" class="input-field" placeholder="e.g. AMZ-402-1234" />
+            </div>
+            <div>
+              <label class="field-label" for="placeOfSupply">Place of Supply</label>
+              <select id="placeOfSupply" class="input-field"></select>
+            </div>
+            <div>
+              <label class="field-label" for="reverseCharge">Reverse Charge</label>
+              <select id="reverseCharge" class="input-field">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="invoiceCopy">Copy Type</label>
+              <select id="invoiceCopy" class="input-field">
+                <option value="Original for Recipient">Original for Recipient</option>
+                <option value="Duplicate for Transporter">Duplicate for Transporter</option>
+                <option value="Triplicate for Supplier">Triplicate for Supplier</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Delivery Challan Dispatch Card (shown only for Delivery Challan) -->
+        <div id="challanDetailsCard" class="hidden rounded-xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm">
+          <h2 class="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900">
+            <i data-lucide="truck" class="h-4 w-4 text-amber-700"></i>
+            Dispatch &amp; Transport Details (Challan)
+          </h2>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="field-label" for="challanPurpose">Purpose / Reason</label>
+              <input id="challanPurpose" type="text" class="input-field" placeholder="e.g. Job Work (Painting & Finishing)" />
+            </div>
+            <div>
+              <label class="field-label" for="challanTransport">Mode of Transport</label>
+              <select id="challanTransport" class="input-field">
+                <option value="Road / Local Delivery">Road / Local Delivery</option>
+                <option value="By Hand">By Hand</option>
+                <option value="Courier">Courier</option>
+                <option value="Tempo / Transport">Tempo / Transport</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="challanVehicle">Vehicle No. (Optional)</label>
+              <input id="challanVehicle" type="text" class="input-field uppercase" placeholder="e.g. DL-1L-XX-1234" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="challanReturnDate">Expected Return Date (Optional)</label>
+              <input id="challanReturnDate" type="date" class="input-field" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Credit Note Reference Card (shown only for Credit Note) -->
+        <div id="creditNoteCard" class="hidden rounded-xl border border-rose-200 bg-rose-50/60 p-4 shadow-sm">
+          <h2 class="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-900">
+            <i data-lucide="rotate-ccw" class="h-4 w-4 text-rose-700"></i>
+            Original Invoice Reference (Credit Note)
+          </h2>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="cnOrigInvNo">Original Invoice No.</label>
+              <div class="flex items-center gap-1.5">
+                <input id="cnOrigInvNo" list="savedTaxInvoicesList" type="text" class="input-field" placeholder="e.g. INV/2026-27/124" />
+                <button id="btnFetchOrigInv" type="button" class="shrink-0 rounded-lg bg-rose-700 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-rose-800">
+                  Fetch Bill
+                </button>
+              </div>
+              <datalist id="savedTaxInvoicesList"></datalist>
+            </div>
+            <div>
+              <label class="field-label" for="cnOrigInvDate">Original Invoice Date</label>
+              <input id="cnOrigInvDate" type="date" class="input-field" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="cnReason">Reason for Credit Note</label>
+              <select id="cnReason" class="input-field">
+                <option value="Sales Return">Sales Return</option>
+                <option value="Damaged / Defective Goods">Damaged / Defective Goods</option>
+                <option value="Post-Sale Discount">Post-Sale Discount</option>
+                <option value="Rate / Tax Difference">Rate / Tax Difference</option>
+                <option value="Correction / Other">Correction / Other</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seller Details Card -->
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
+              <i data-lucide="store" class="h-4 w-4 text-slate-500"></i>
+              Seller (Your Business)
+            </h2>
+            <button id="btnSaveSellerDefault" type="button" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+              Save as default
+            </button>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="field-label" for="sellerName">Business / Legal Name</label>
+              <input id="sellerName" type="text" class="input-field" placeholder="Your Business Name" />
+            </div>
+            <div>
+              <label class="field-label" for="sellerGstin">GSTIN</label>
+              <input id="sellerGstin" type="text" maxlength="15" class="input-field uppercase" placeholder="07AAAAA0000A1Z5" />
+              <p id="sellerGstinStatus" class="mt-0.5 text-[10px] text-slate-400">15-character GSTIN (optional for preview)</p>
+            </div>
+            <div>
+              <label class="field-label" for="sellerState">Seller State</label>
+              <select id="sellerState" class="input-field"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="sellerAddress">Address</label>
+              <textarea id="sellerAddress" rows="2" class="input-field" placeholder="Shop/Factory address, Area, City, PIN"></textarea>
+            </div>
+            <div>
+              <label class="field-label" for="sellerPhone">Phone</label>
+              <input id="sellerPhone" type="text" class="input-field" placeholder="+91 98XXXXXXXX" />
+            </div>
+            <div>
+              <label class="field-label" for="sellerEmail">Email</label>
+              <input id="sellerEmail" type="email" class="input-field" placeholder="billing@example.com" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Buyer Details Card -->
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
+              <i data-lucide="user-round" class="h-4 w-4 text-slate-500"></i>
+              Bill To (Customer / Buyer)
+            </h2>
+            <button id="btnSaveClientOnly" type="button" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+              Save client
+            </button>
+          </div>
+          <div id="quickClientRow" class="mb-3 hidden">
+            <label class="field-label" for="savedClientSelect">Auto-Fill Saved Client</label>
+            <select id="savedClientSelect" class="input-field bg-slate-50"></select>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="field-label" for="buyerName">Customer / Firm Name</label>
+              <input id="buyerName" type="text" class="input-field" placeholder="Customer or Company Name" />
+            </div>
+            <div>
+              <div class="mb-1 flex items-center justify-between">
+                <label class="field-label !mb-0" for="buyerGstin">Customer GSTIN</label>
+                <button id="btnVerifyBuyerGstin" type="button" class="text-[10px] font-semibold text-blue-600 hover:text-blue-700 hover:underline" title="Copy GSTIN and open GST Portal search">
+                  Verify on Portal ↗
+                </button>
+              </div>
+              <input id="buyerGstin" type="text" maxlength="15" class="input-field uppercase" placeholder="Leave blank for B2C" />
+              <p id="buyerGstinStatus" class="mt-0.5 text-[10px] text-slate-400">Type GSTIN to auto-detect state / fill saved client</p>
+            </div>
+            <div>
+              <label class="field-label" for="buyerState">Customer State</label>
+              <select id="buyerState" class="input-field"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="buyerAddress">Billing Address</label>
+              <textarea id="buyerAddress" rows="2" class="input-field" placeholder="Street, City, PIN Code"></textarea>
+            </div>
+            <div>
+              <label class="field-label" for="buyerPhone">Phone</label>
+              <input id="buyerPhone" type="text" class="input-field" placeholder="+91 XXXXXXXXXX" />
+            </div>
+            <div>
+              <label class="field-label" for="buyerEmail">Email (Optional)</label>
+              <input id="buyerEmail" type="email" class="input-field" placeholder="customer@example.com" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Ship To Card -->
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
+              <i data-lucide="truck" class="h-4 w-4 text-slate-500"></i>
+              Ship To (Delivery Address)
+            </h2>
+            <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <input id="shipSameAsBill" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Same as Bill To</span>
+            </label>
+          </div>
+          <div id="shipFieldsWrap" class="hidden grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="field-label" for="shipName">Recipient / Firm Name</label>
+              <input id="shipName" type="text" class="input-field" placeholder="Delivery recipient or company name" />
+            </div>
+            <div>
+              <label class="field-label" for="shipGstin">Ship To GSTIN (Optional)</label>
+              <input id="shipGstin" type="text" maxlength="15" class="input-field uppercase" placeholder="e.g. 33EXIPP1035H1ZL" />
+            </div>
+            <div>
+              <label class="field-label" for="shipPhone">Phone (Optional)</label>
+              <input id="shipPhone" type="text" class="input-field" placeholder="+91 XXXXXXXXXX" />
+            </div>
+            <div>
+              <label class="field-label" for="shipState">Delivery State</label>
+              <select id="shipState" class="input-field"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="shipAddress">Shipping Address</label>
+              <textarea id="shipAddress" rows="2" class="input-field" placeholder="Full delivery address, City, PIN Code"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Line Items Card -->
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
+              <i data-lucide="package" class="h-4 w-4 text-slate-500"></i>
+              Items &amp; Services
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <button id="btnAddItem" type="button" class="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-800">
+                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                Add Item
+              </button>
+            </div>
+          </div>
+
+          <div id="itemsContainer" class="space-y-3"></div>
+
+          <!-- Extra Charges & Round Off -->
+          <div class="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
+            <div>
+              <label class="field-label" for="shippingCharge">Shipping / Freight (₹)</label>
+              <input id="shippingCharge" type="number" min="0" step="0.01" class="input-field" value="0" />
+            </div>
+            <div>
+              <label class="field-label" for="shippingGst">Shipping GST (%)</label>
+              <select id="shippingGst" class="input-field">
+                <option value="0">0%</option>
+                <option value="5">5%</option>
+                <option value="12">12%</option>
+                <option value="18" selected>18%</option>
+                <option value="28">28%</option>
+              </select>
+            </div>
+            <div class="flex items-end pb-1">
+              <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                <input id="roundOffToggle" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                <span>Auto Round-Off</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bank & Terms Card -->
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
+              <i data-lucide="landmark" class="h-4 w-4 text-slate-500"></i>
+              Payment Details &amp; Terms
+            </h2>
+            <button id="btnSavePaymentDefault" type="button" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+              Auto-saved as default
+            </button>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="bankName">Bank Name</label>
+              <input id="bankName" type="text" class="input-field" placeholder="e.g. HDFC Bank" />
+            </div>
+            <div>
+              <label class="field-label" for="accountNo">Account Number</label>
+              <input id="accountNo" type="text" class="input-field" placeholder="XXXXXXXXXXXX" />
+            </div>
+            <div>
+              <label class="field-label" for="ifscCode">IFSC Code</label>
+              <input id="ifscCode" type="text" class="input-field uppercase" placeholder="HDFC000XXXX" />
+            </div>
+            <div>
+              <label class="field-label" for="upiId">UPI ID (Optional)</label>
+              <input id="upiId" type="text" class="input-field" placeholder="yourname@upi" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="signatoryLabel">Authorized Signatory Name</label>
+              <input id="signatoryLabel" type="text" class="input-field" placeholder="Authorized Signatory" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label" for="invoiceNotes">Notes / Terms &amp; Conditions</label>
+              <textarea id="invoiceNotes" rows="3" class="input-field" placeholder="Terms and conditions..."></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live A4 Invoice Preview -->
+      <section id="previewPanel" class="print-panel hidden lg:col-span-7 lg:block xl:col-span-7">
+        <div class="sticky top-20">
+          <!-- Accent Bar (No Print) -->
+          <div class="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+            <p class="text-xs font-semibold text-slate-600">Live A4 Print Preview</p>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-medium text-slate-500">Accent:</span>
+              <button type="button" data-accent="#0f172a" class="accent-btn h-5 w-5 rounded-full bg-slate-900 ring-2 ring-slate-300 ring-offset-1" title="Slate"></button>
+              <button type="button" data-accent="#1e40af" class="accent-btn h-5 w-5 rounded-full bg-blue-800" title="Royal Blue"></button>
+              <button type="button" data-accent="#065f46" class="accent-btn h-5 w-5 rounded-full bg-emerald-800" title="Emerald"></button>
+              <button type="button" data-accent="#9a3412" class="accent-btn h-5 w-5 rounded-full bg-orange-800" title="Terracotta"></button>
+            </div>
+          </div>
+
+          <!-- Printable A4 Invoice -->
+          <div id="invoicePreview" class="invoice-paper mx-auto w-full rounded-xl p-5 text-[12px] leading-snug text-slate-900 sm:p-7">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- History & Clients Modal -->
+  <div id="historyModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs sm:p-4">
+    <div class="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Records &amp; Clients</h3>
+          <p class="text-[11px] text-slate-500">Client-wise bills, directory &amp; JSON backup</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btnBackupJson" type="button" class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100" title="Download full JSON backup">
+            <i data-lucide="hard-drive-download" class="h-3.5 w-3.5"></i>
+            Backup
+          </button>
+          <label for="restoreJsonInput" class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50" title="Restore from JSON backup">
+            <i data-lucide="hard-drive-upload" class="h-3.5 w-3.5"></i>
+            Restore
+            <input id="restoreJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50" title="Export filtered invoices as CSV">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i>
+            CSV
+          </button>
+          <button id="btnCloseHistory" type="button" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Close">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 sm:px-5">
+        <button id="histTabInvoices" type="button" class="tab-active rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          Invoices (<span id="tabInvoicesCount">0</span>)
+        </button>
+        <button id="histTabClients" type="button" class="tab-inactive rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          Clients (<span id="tabClientsCount">0</span>)
+        </button>
+      </div>
+
+      <!-- Invoices Filter Bar -->
+      <div id="histFilterBar" class="border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
+          <div class="sm:col-span-6">
+            <input id="histSearchInput" type="text" class="input-field" placeholder="Search invoice no., client, GSTIN, PO..." />
+          </div>
+          <div class="sm:col-span-6">
+            <select id="histClientFilter" class="input-field">
+              <option value="">All Clients</option>
+            </select>
+          </div>
+        </div>
+        <div id="histSummaryStrip" class="mt-2.5 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 text-[11px] sm:grid-cols-4"></div>
+      </div>
+
+      <div id="historyList" class="flex-1 space-y-2 overflow-y-auto p-4 sm:px-5"></div>
+      <div id="clientsList" class="hidden flex-1 space-y-2 overflow-y-auto p-4 sm:px-5"></div>
+    </div>
+  </div>
+
+  <!-- Cloud Sync & Auth Modal -->
+  <div id="cloudSyncModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-5">
+    <div class="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+            <i data-lucide="cloud" class="h-4 w-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Cloud Auto-Sync & Security</h2>
+            <p id="cloudModalSub" class="text-[11px] text-slate-500">Phone + Laptop real-time sync (Firebase)</p>
+          </div>
+        </div>
+        <button id="btnCloseCloudSync" type="button" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <!-- Status Banner -->
+        <div id="cloudBanner" class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+          <span id="cloudBannerDot" class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400"></span>
+          <div class="min-w-0 flex-1">
+            <p id="cloudBannerTitle" class="font-bold text-slate-900">Local Mode (Offline)</p>
+            <p id="cloudBannerText" class="mt-0.5 text-[11px] text-slate-600">Abhi saare bills sirf is device mein save ho rahe hain. Phone + Laptop auto-sync ke liye neeche Firebase connect karein.</p>
+          </div>
+        </div>
+
+        <!-- Signed-Out View (Login / Signup) -->
+        <div id="cloudAuthForm" class="hidden space-y-3">
+          <button id="btnGoogleSignIn" type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.11A12 12 0 0 0 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.6H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4-3.11z"/>
+              <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.6l4 3.11c.95-2.84 3.6-4.95 6.72-4.95z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+
+          <div class="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            <span class="h-px flex-1 bg-slate-200"></span>
+            <span>OR Email / Password</span>
+            <span class="h-px flex-1 bg-slate-200"></span>
+          </div>
+
+          <div class="space-y-2">
+            <div>
+              <label class="field-label" for="cloudEmail">Email</label>
+              <input id="cloudEmail" type="email" class="input-field" placeholder="you@example.com" autocomplete="email" />
+            </div>
+            <div>
+              <label class="field-label" for="cloudPassword">Password</label>
+              <input id="cloudPassword" type="password" class="input-field" placeholder="Min 6 characters" autocomplete="current-password" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnEmailSignIn" type="button" class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+              Sign In
+            </button>
+            <button id="btnEmailSignUp" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+              Create Account
+            </button>
+          </div>
+          <p id="cloudAuthError" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700"></p>
+        </div>
+
+        <!-- Signed-In View -->
+        <div id="cloudSignedInPanel" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Logged In</p>
+              <p id="cloudUserEmail" class="truncate text-xs font-bold text-slate-900"></p>
+              <p id="cloudLastSync" class="mt-0.5 text-[11px] text-emerald-800">Real-time auto-sync active</p>
+            </div>
+            <button id="btnCloudSignOut" type="button" class="shrink-0 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
+              Sign Out
+            </button>
+          </div>
+
+          <button id="btnCloudPushNow" type="button" class="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800">
+            <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+            <span>Sync Local Data to Cloud Now</span>
+          </button>
+          <p class="text-[11px] text-slate-500">Har naya bill save, edit, ya delete karte hi turant cloud pe sync hota hai. Same email se laptop ya dusre phone pe login karein — saara data apne aap dikh jayega.</p>
+        </div>
+
+        <!-- Collapsible Firebase Config Setup -->
+        <details id="cloudConfigDetails" class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <summary class="cursor-pointer text-xs font-bold text-slate-800">
+            Firebase Setup & Config
+          </summary>
+          <div class="mt-3 space-y-2.5 text-[11px] text-slate-600">
+            <p>Firebase Console → Project Settings → Web App se apna <code class="rounded bg-slate-200 px-1 py-0.5 text-[10px]">firebaseConfig</code> copy karke yahan paste karein:</p>
+            <textarea id="cloudConfigInput" rows="6" class="input-field font-mono text-[10px] leading-relaxed" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "your-app.firebaseapp.com",
+  "projectId": "your-app",
+  "storageBucket": "your-app.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123:web:abc"
+}'></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnSaveCloudConfig" type="button" class="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-800">
+                Save & Connect
+              </button>
+              <button id="btnClearCloudConfig" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                Disconnect
+              </button>
+              <button id="btnCopyRules" type="button" class="ml-auto rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100">
+                Copy Security Rules
+              </button>
+            </div>
+            <p id="cloudConfigMsg" class="hidden text-[11px] font-medium"></p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="no-print pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const INDIAN_STATES = [
+        { code: '01', name: 'Jammu & Kashmir' },
+        { code: '02', name: 'Himachal Pradesh' },
+        { code: '03', name: 'Punjab' },
+        { code: '04', name: 'Chandigarh' },
+        { code: '05', name: 'Uttarakhand' },
+        { code: '06', name: 'Haryana' },
+        { code: '07', name: 'Delhi' },
+        { code: '08', name: 'Rajasthan' },
+        { code: '09', name: 'Uttar Pradesh' },
+        { code: '10', name: 'Bihar' },
+        { code: '11', name: 'Sikkim' },
+        { code: '12', name: 'Arunachal Pradesh' },
+        { code: '13', name: 'Nagaland' },
+        { code: '14', name: 'Manipur' },
+        { code: '15', name: 'Mizoram' },
+        { code: '16', name: 'Tripura' },
+        { code: '17', name: 'Meghalaya' },
+        { code: '18', name: 'Assam' },
+        { code: '19', name: 'West Bengal' },
+        { code: '20', name: 'Jharkhand' },
+        { code: '21', name: 'Odisha' },
+        { code: '22', name: 'Chhattisgarh' },
+        { code: '23', name: 'Madhya Pradesh' },
+        { code: '24', name: 'Gujarat' },
+        { code: '26', name: 'Dadra & Nagar Haveli and Daman & Diu' },
+        { code: '27', name: 'Maharashtra' },
+        { code: '29', name: 'Karnataka' },
+        { code: '30', name: 'Goa' },
+        { code: '31', name: 'Lakshadweep' },
+        { code: '32', name: 'Kerala' },
+        { code: '33', name: 'Tamil Nadu' },
+        { code: '34', name: 'Puducherry' },
+        { code: '35', name: 'Andaman & Nicobar Islands' },
+        { code: '36', name: 'Telangana' },
+        { code: '37', name: 'Andhra Pradesh' },
+        { code: '38', name: 'Ladakh' }
+      ];
+
+// Minimal, zero-dependency ISO/IEC 18004 QR Code generator (Byte mode, ECC Level L/M, Versions 1-10)
+const RN_QR = (function () {
+  // Total data codewords & EC codewords per block for ECC Level L (versions 1..10)
+  // Using Level L with single/multi-block RS gives high capacity & super crisp compact QR codes for UPI links!
+  const VERSIONS = [
+    null,
+    { size: 21, total: 26, ecPerBlock: 7, blocks: [19] },
+    { size: 25, total: 44, ecPerBlock: 10, blocks: [34] },
+    { size: 29, total: 70, ecPerBlock: 15, blocks: [55] },
+    { size: 33, total: 100, ecPerBlock: 20, blocks: [80] },
+    { size: 37, total: 134, ecPerBlock: 26, blocks: [108] },
+    { size: 41, total: 172, ecPerBlock: 18, blocks: [68, 68] },
+    { size: 45, total: 196, ecPerBlock: 20, blocks: [78, 78] },
+    { size: 49, total: 242, ecPerBlock: 24, blocks: [97, 97] },
+    { size: 53, total: 292, ecPerBlock: 30, blocks: [116, 116] },
+    { size: 57, total: 346, ecPerBlock: 18, blocks: [68, 68, 69, 69] }
+  ];
+
+  const ALIGN_POS = [
+    null,
+    [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+    [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
+  ];
+
+  const EXP = new Array(512);
+  const LOG = new Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    EXP[i] = x;
+    LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+  function gfMul(a, b) {
+    return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+  }
+
+  function rsGeneratorPoly(deg) {
+    let poly = [1];
+    for (let i = 0; i < deg; i++) {
+      const next = new Array(poly.length + 1).fill(0);
+      for (let j = 0; j < poly.length; j++) {
+        next[j] ^= poly[j];
+        next[j + 1] ^= gfMul(poly[j], EXP[i]);
+      }
+      poly = next;
+    }
+    return poly;
+  }
+
+  function rsEncode(data, ecLen) {
+    const gen = rsGeneratorPoly(ecLen);
+    const res = new Array(ecLen).fill(0);
+    for (let i = 0; i < data.length; i++) {
+      const factor = data[i] ^ res.shift();
+      res.push(0);
+      for (let j = 0; j < ecLen; j++) {
+        res[j] ^= gfMul(gen[j + 1], factor);
+      }
+    }
+    return res;
+  }
+
+  function utf8Bytes(str) {
+    const out = [];
+    for (let i = 0; i < str.length; i++) {
+      let c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    }
+    return out;
+  }
+
+  function pickVersion(byteLen) {
+    for (let v = 1; v <= 10; v++) {
+      const cap = VERSIONS[v].blocks.reduce((a, b) => a + b, 0);
+      const countBits = v <= 9 ? 8 : 16;
+      const neededBits = 4 + countBits + byteLen * 8;
+      if (neededBits <= cap * 8) return v;
+    }
+    return -1;
+  }
+
+  function makeDataCodewords(bytes, version) {
+    const info = VERSIONS[version];
+    const cap = info.blocks.reduce((a, b) => a + b, 0);
+    const bits = [];
+    const pushBits = (val, len) => {
+      for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+    };
+    pushBits(0b0100, 4); // Byte mode
+    pushBits(bytes.length, version <= 9 ? 8 : 16);
+    for (const b of bytes) pushBits(b, 8);
+    // Terminator
+    const rem = Math.min(4, cap * 8 - bits.length);
+    for (let i = 0; i < rem; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    const cw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      cw.push(b);
+    }
+    let padIdx = 0;
+    const pads = [0xec, 0x11];
+    while (cw.length < cap) {
+      cw.push(pads[padIdx & 1]);
+      padIdx++;
+    }
+    // Split into RS blocks & interleave
+    const dataBlocks = [];
+    const ecBlocks = [];
+    let offset = 0;
+    for (const len of info.blocks) {
+      const blk = cw.slice(offset, offset + len);
+      offset += len;
+      dataBlocks.push(blk);
+      ecBlocks.push(rsEncode(blk, info.ecPerBlock));
+    }
+    const finalCw = [];
+    const maxData = Math.max(...dataBlocks.map((b) => b.length));
+    for (let i = 0; i < maxData; i++) {
+      for (const blk of dataBlocks) if (i < blk.length) finalCw.push(blk[i]);
+    }
+    for (let i = 0; i < info.ecPerBlock; i++) {
+      for (const blk of ecBlocks) finalCw.push(blk[i]);
+    }
+    return finalCw;
+  }
+
+  function bchFormat(ecLevelBits, mask) {
+    const data = (ecLevelBits << 3) | mask;
+    let rem = data << 10;
+    const gen = 0x537;
+    for (let i = 14; i >= 10; i--) {
+      if ((rem >>> i) & 1) rem ^= gen << (i - 10);
+    }
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+
+  function bchVersion(version) {
+    let rem = version << 12;
+    const gen = 0x1f25;
+    for (let i = 17; i >= 12; i--) {
+      if ((rem >>> i) & 1) rem ^= gen << (i - 12);
+    }
+    return (version << 12) | rem;
+  }
+
+  function buildMatrix(version, mask, codewords) {
+    const size = VERSIONS[version].size;
+    const mat = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+    const fixed = Array.from({ length: size }, () => new Uint8Array(size));
+
+    const setMod = (r, c, v) => {
+      if (r < 0 || c < 0 || r >= size || c >= size) return;
+      mat[r][c] = v ? 1 : 0;
+      fixed[r][c] = 1;
+    };
+
+    const placeFinder = (tr, tc) => {
+      for (let r = -1; r <= 7; r++) {
+        for (let c = -1; c <= 7; c++) {
+          const inSq = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+          const dark = inSq && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+          setMod(tr + r, tc + c, dark);
+        }
+      }
+    };
+    placeFinder(0, 0);
+    placeFinder(0, size - 7);
+    placeFinder(size - 7, 0);
+
+    // Alignment patterns
+    const pos = ALIGN_POS[version];
+    for (const r of pos) {
+      for (const c of pos) {
+        if ((r === 6 && c === 6) || (r === 6 && c === size - 7) || (r === size - 7 && c === 6)) continue;
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+            setMod(r + dr, c + dc, dark);
+          }
+        }
+      }
+    }
+
+    // Timing patterns
+    for (let i = 8; i < size - 8; i++) {
+      if (!fixed[6][i]) setMod(6, i, i % 2 === 0);
+      if (!fixed[i][6]) setMod(i, 6, i % 2 === 0);
+    }
+
+    // Dark module
+    setMod(size - 8, 8, 1);
+
+    // Reserve format info
+    for (let i = 0; i < 9; i++) {
+      if (i !== 6) {
+        fixed[8][i] = 1;
+        fixed[i][8] = 1;
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      fixed[8][size - 1 - i] = 1;
+      fixed[size - 1 - i][8] = 1;
+    }
+
+    // Version info for >= 7
+    if (version >= 7) {
+      const vi = bchVersion(version);
+      for (let i = 0; i < 18; i++) {
+        const bit = (vi >>> i) & 1;
+        const a = size - 11 + (i % 3);
+        const b = Math.floor(i / 3);
+        setMod(a, b, bit);
+        setMod(b, a, bit);
+      }
+    }
+
+    // Data bits zigzag
+    const bits = [];
+    for (const byte of codewords) {
+      for (let i = 7; i >= 0; i--) bits.push((byte >>> i) & 1);
+    }
+    let bi = 0;
+    let up = true;
+    for (let c = size - 1; c > 0; c -= 2) {
+      if (c === 6) c--;
+      for (let step = 0; step < size; step++) {
+        const r = up ? size - 1 - step : step;
+        for (let dc = 0; dc < 2; dc++) {
+          const cc = c - dc;
+          if (!fixed[r][cc]) {
+            let v = bi < bits.length ? bits[bi++] : 0;
+            let flip = false;
+            if (mask === 0) flip = (r + cc) % 2 === 0;
+            else if (mask === 1) flip = r % 2 === 0;
+            else if (mask === 2) flip = cc % 3 === 0;
+            else if (mask === 3) flip = (r + cc) % 3 === 0;
+            else if (mask === 4) flip = (Math.floor(r / 2) + Math.floor(cc / 3)) % 2 === 0;
+            else if (mask === 5) flip = ((r * cc) % 2 + (r * cc) % 3) === 0;
+            else if (mask === 6) flip = (((r * cc) % 2 + (r * cc) % 3) % 2) === 0;
+            else if (mask === 7) flip = (((r + cc) % 2 + (r * cc) % 3) % 2) === 0;
+            mat[r][cc] = flip ? (v ^ 1) : v;
+          }
+        }
+      }
+      up = !up;
+    }
+
+    // Place format info (EC Level L = 0b01) per ISO/IEC 18004 Figure 25 (MSB bit 14 first, LSB bit 0 last)
+    const fmt = bchFormat(0b01, mask);
+    // Copy 1 (around top-left finder): bits 14..9 -> (8,0..5), bit 8 -> (8,7), bit 7 -> (8,8), bit 6 -> (7,8), bits 5..0 -> (5..0,8)
+    for (let i = 0; i <= 5; i++) mat[8][i] = (fmt >>> (14 - i)) & 1;
+    mat[8][7] = (fmt >>> 8) & 1;
+    mat[8][8] = (fmt >>> 7) & 1;
+    mat[7][8] = (fmt >>> 6) & 1;
+    for (let i = 0; i <= 5; i++) mat[i][8] = (fmt >>> i) & 1;
+    // Copy 2 (bottom-left col 8 & top-right row 8): bits 14..8 -> (size-1..size-7, 8), bits 7..0 -> (8, size-8..size-1)
+    for (let i = 0; i <= 6; i++) mat[size - 1 - i][8] = (fmt >>> (14 - i)) & 1;
+    for (let i = 0; i <= 7; i++) mat[8][size - 8 + i] = (fmt >>> (7 - i)) & 1;
+
+    return mat;
+  }
+
+  function penalty(mat) {
+    const n = mat.length;
+    let score = 0;
+    for (let r = 0; r < n; r++) {
+      let run = 1;
+      for (let c = 1; c < n; c++) {
+        if (mat[r][c] === mat[r][c - 1]) {
+          run++;
+          if (run === 5) score += 3;
+          else if (run > 5) score++;
+        } else run = 1;
+      }
+    }
+    for (let c = 0; c < n; c++) {
+      let run = 1;
+      for (let r = 1; r < n; r++) {
+        if (mat[r][c] === mat[r - 1][c]) {
+          run++;
+          if (run === 5) score += 3;
+          else if (run > 5) score++;
+        } else run = 1;
+      }
+    }
+    return score;
+  }
+
+  function toDataUrl(text) {
+    const bytes = utf8Bytes(text);
+    const version = pickVersion(bytes.length);
+    if (version < 0) return '';
+    const cw = makeDataCodewords(bytes, version);
+    let bestMat = null;
+    let bestScore = Infinity;
+    for (let m = 0; m < 8; m++) {
+      const mat = buildMatrix(version, m, cw);
+      const sc = penalty(mat);
+      if (sc < bestScore) {
+        bestScore = sc;
+        bestMat = mat;
+      }
+    }
+    const n = bestMat.length;
+    const cell = 6;
+    const pad = cell * 4; // ISO/IEC 18004 standard 4-module quiet zone
+    const size = n * cell + pad * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#000000';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (bestMat[r][c] === 1) {
+          ctx.fillRect(pad + c * cell, pad + r * cell, cell, cell);
+        }
+      }
+    }
+    return canvas.toDataURL('image/png');
+  }
+
+  function toHtmlGrid(text, pxSize) {
+    const bytes = utf8Bytes(text);
+    const version = pickVersion(bytes.length);
+    if (version < 0) return '';
+    const cw = makeDataCodewords(bytes, version);
+    let bestMat = null;
+    let bestScore = Infinity;
+    for (let m = 0; m < 8; m++) {
+      const mat = buildMatrix(version, m, cw);
+      const sc = penalty(mat);
+      if (sc < bestScore) {
+        bestScore = sc;
+        bestMat = mat;
+      }
+    }
+    const n = bestMat.length;
+    const size = pxSize || 84;
+    let html = `<table style="border-collapse:collapse;width:${size}px;height:${size}px;background:#ffffff;margin:0;padding:0;border:2px solid #ffffff;">`;
+    for (let r = 0; r < n; r++) {
+      html += '<tr>';
+      for (let c = 0; c < n; c++) {
+        html += `<td style="padding:0;margin:0;border:0;background:${bestMat[r][c] === 1 ? '#0f172a' : '#ffffff'};-webkit-print-color-adjust:exact;print-color-adjust:exact;"></td>`;
+      }
+      html += '</tr>';
+    }
+    html += '</table>';
+    return html;
+  }
+
+    function getMatrix(text) {
+    const bytes = utf8Bytes(text);
+    const version = pickVersion(bytes.length);
+    if (version < 0) return null;
+    const cw = makeDataCodewords(bytes, version);
+    let bestMat = null;
+    let bestScore = Infinity;
+    for (let m = 0; m < 8; m++) {
+      const mat = buildMatrix(version, m, cw);
+      const sc = penalty(mat);
+      if (sc < bestScore) {
+        bestScore = sc;
+        bestMat = mat;
+      }
+    }
+    return bestMat;
+  }
+
+  return { toDataUrl, toHtmlGrid, getMatrix, _internal: { utf8Bytes, pickVersion, makeDataCodewords, buildMatrix, penalty } };
+})();
+
+
+      const STORAGE_KEY_HISTORY = 'gst_inv_history_v1';
+      const STORAGE_KEY_SELLER = 'gst_inv_seller_default_v2';
+      const STORAGE_KEY_CLIENTS = 'gst_inv_clients_v1';
+      const STORAGE_KEY_FIREBASE = 'gst_inv_firebase_config_v1';
+
+      // Optional: Paste your Firebase Web App config here before uploading to Netlify
+      // so every device (phone + laptop) connects automatically without manual paste.
+      const DEFAULT_FIREBASE_CONFIG = null;
+      /* Example:
+      const DEFAULT_FIREBASE_CONFIG = {
+        apiKey: "AIza...",
+        authDomain: "your-project.firebaseapp.com",
+        projectId: "your-project",
+        storageBucket: "your-project.firebasestorage.app",
+        messagingSenderId: "1234567890",
+        appId: "1:1234567890:web:abcdef"
+      };
+      */
+
+      const todayStr = () => {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      };
+
+      const DEFAULT_LOGO_URI = "";
+
+      const defaultSeller = {
+        name: 'Your Business Name',
+        gstin: '',
+        stateCode: '07',
+        address: '',
+        phone: '',
+        email: '',
+        logo: DEFAULT_LOGO_URI,
+        bankName: '',
+        accountNo: '',
+        ifscCode: '',
+        upiId: '',
+        signatoryLabel: 'Authorized Signatory',
+        notes: '1. Goods once sold will not be taken back without prior approval.\n2. Subject to local jurisdiction only.\n3. This is a computer-generated GST invoice.'
+      };
+
+      function loadStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      let savedInvoices = loadStorage(STORAGE_KEY_HISTORY, []);
+      if (!Array.isArray(savedInvoices)) savedInvoices = [];
+      let savedClients = loadStorage(STORAGE_KEY_CLIENTS, []);
+
+      // Pre-loaded backup from RN_Enterprises_GST_Backup_2026-12-23.json (logo injected via DEFAULT_LOGO_URI)
+      // Clean GitHub-safe build: no embedded bills, clients, or credentials.
+      // Use Restore (.json) or Firebase Cloud Auto-Sync to load your private data.
+
+
+
+      // =========================================================================
+      // Firebase Cloud Auto-Sync Engine (Optional — falls back to Local Mode)
+      // =========================================================================
+      const FIRESTORE_RULES_SNIPPET = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}`;
+
+      const cloudState = {
+        configured: false,
+        app: null,
+        auth: null,
+        db: null,
+        user: null,
+        unsubs: [],
+        sellerSyncTimer: null,
+        lastSyncText: ''
+      };
+
+      function getActiveFirebaseConfig() {
+        if (DEFAULT_FIREBASE_CONFIG && DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
+          return DEFAULT_FIREBASE_CONFIG;
+        }
+        const saved = loadStorage(STORAGE_KEY_FIREBASE, null);
+        if (saved && saved.apiKey && saved.projectId) return saved;
+        return null;
+      }
+
+      function parseFirebaseConfigText(raw) {
+        const text = String(raw || '').trim();
+        if (!text) return null;
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        } catch (e) {}
+        const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+        const cfg = {};
+        for (const k of keys) {
+          const re = new RegExp(`["']?${k}["']?\\s*[:=]\\s*["']([^"']+)["']`);
+          const m = text.match(re);
+          if (m && m[1]) cfg[k] = m[1].trim();
+        }
+        if (cfg.apiKey && cfg.projectId) return cfg;
+        return null;
+      }
+
+      function sanitizeForCloud(obj) {
+        const copy = JSON.parse(JSON.stringify(obj || {}));
+        if (copy.seller && copy.seller.logo) delete copy.seller.logo;
+        if (copy.logo) delete copy.logo;
+        return copy;
+      }
+
+      function setCloudStatusUI(mode, detail) {
+        const dot = document.getElementById('cloudStatusDot');
+        const label = document.getElementById('cloudStatusLabel');
+        const bDot = document.getElementById('cloudBannerDot');
+        const bTitle = document.getElementById('cloudBannerTitle');
+        const bText = document.getElementById('cloudBannerText');
+        const authForm = document.getElementById('cloudAuthForm');
+        const signedInPanel = document.getElementById('cloudSignedInPanel');
+        const userEmail = document.getElementById('cloudUserEmail');
+        const lastSync = document.getElementById('cloudLastSync');
+        const detailsEl = document.getElementById('cloudConfigDetails');
+
+        if (!dot || !label) return;
+
+        if (mode === 'local') {
+          dot.className = 'h-2 w-2 rounded-full bg-slate-400';
+          label.textContent = 'Local';
+          if (bDot) bDot.className = 'mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400';
+          if (bTitle) bTitle.textContent = 'Local Mode (Offline)';
+          if (bText) bText.textContent = detail || 'Abhi saare bills sirf is device mein save ho rahe hain. Phone + Laptop auto-sync ke liye neeche Firebase Config paste karein.';
+          if (authForm) authForm.classList.add('hidden');
+          if (signedInPanel) signedInPanel.classList.add('hidden');
+          if (detailsEl) detailsEl.open = true;
+        } else if (mode === 'signed_out') {
+          dot.className = 'h-2 w-2 rounded-full bg-amber-500';
+          label.textContent = 'Sign In';
+          if (bDot) bDot.className = 'mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500';
+          if (bTitle) bTitle.textContent = 'Firebase Connected — Please Login';
+          if (bText) bText.textContent = detail || 'Auto-sync shuru karne ke liye apne Google ya Email account se Sign In karein.';
+          if (authForm) authForm.classList.remove('hidden');
+          if (signedInPanel) signedInPanel.classList.add('hidden');
+          if (detailsEl) detailsEl.open = false;
+        } else if (mode === 'syncing') {
+          dot.className = 'h-2 w-2 animate-pulse rounded-full bg-blue-500';
+          label.textContent = 'Syncing';
+          if (bDot) bDot.className = 'mt-1 h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-blue-500';
+          if (bTitle) bTitle.textContent = 'Syncing with Cloud...';
+          if (bText) bText.textContent = detail || 'Phone aur laptop ke saare bills merge ho rahe hain.';
+          if (authForm) authForm.classList.add('hidden');
+          if (signedInPanel) signedInPanel.classList.remove('hidden');
+        } else if (mode === 'synced') {
+          dot.className = 'h-2 w-2 rounded-full bg-emerald-500';
+          label.textContent = 'Synced';
+          if (bDot) bDot.className = 'mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500';
+          if (bTitle) bTitle.textContent = 'Cloud Auto-Sync Active';
+          if (bText) bText.textContent = detail || 'Aapka data private cloud account mein safely auto-sync ho raha hai.';
+          if (authForm) authForm.classList.add('hidden');
+          if (signedInPanel) signedInPanel.classList.remove('hidden');
+          if (userEmail && cloudState.user) userEmail.textContent = cloudState.user.email || cloudState.user.uid;
+          if (lastSync) lastSync.textContent = cloudState.lastSyncText || 'Real-time auto-sync active';
+          if (detailsEl) detailsEl.open = false;
+        }
+      }
+
+      function detachCloudListeners() {
+        while (cloudState.unsubs.length > 0) {
+          const fn = cloudState.unsubs.pop();
+          try { if (typeof fn === 'function') fn(); } catch (e) {}
+        }
+      }
+
+      function cloudUserDoc() {
+        if (!cloudState.db || !cloudState.user) return null;
+        return cloudState.db.collection('users').doc(cloudState.user.uid);
+      }
+
+      function cloudMarkSynced() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        cloudState.lastSyncText = `Last synced at ${hh}:${mm}`;
+        setCloudStatusUI('synced');
+      }
+
+      function cloudSaveInvoice(snapshot) {
+        const uDoc = cloudUserDoc();
+        if (!uDoc || !snapshot || !snapshot.id) return;
+        const clean = sanitizeForCloud(snapshot);
+        clean.updatedAt = new Date().toISOString();
+        uDoc.collection('invoices').doc(snapshot.id).set(clean, { merge: true })
+          .then(() => cloudMarkSynced())
+          .catch((err) => console.warn('Cloud invoice sync failed:', err));
+      }
+
+      function cloudDeleteInvoice(id) {
+        const uDoc = cloudUserDoc();
+        if (!uDoc || !id) return;
+        uDoc.collection('invoices').doc(id).delete()
+          .then(() => cloudMarkSynced())
+          .catch((err) => console.warn('Cloud invoice delete failed:', err));
+      }
+
+      function cloudSaveClient(cli) {
+        const uDoc = cloudUserDoc();
+        if (!uDoc || !cli || !cli.id) return;
+        const clean = sanitizeForCloud(cli);
+        clean.updatedAt = new Date().toISOString();
+        uDoc.collection('clients').doc(cli.id).set(clean, { merge: true })
+          .then(() => cloudMarkSynced())
+          .catch((err) => console.warn('Cloud client sync failed:', err));
+      }
+
+      function cloudDeleteClient(id) {
+        const uDoc = cloudUserDoc();
+        if (!uDoc || !id) return;
+        uDoc.collection('clients').doc(id).delete()
+          .then(() => cloudMarkSynced())
+          .catch((err) => console.warn('Cloud client delete failed:', err));
+      }
+
+      function cloudSaveSellerDefaultDebounced(payload) {
+        const uDoc = cloudUserDoc();
+        if (!uDoc) return;
+        if (cloudState.sellerSyncTimer) clearTimeout(cloudState.sellerSyncTimer);
+        cloudState.sellerSyncTimer = setTimeout(() => {
+          const clean = sanitizeForCloud(payload);
+          clean.updatedAt = new Date().toISOString();
+          uDoc.collection('settings').doc('sellerDefault').set(clean, { merge: true })
+            .then(() => cloudMarkSynced())
+            .catch((err) => console.warn('Cloud seller default sync failed:', err));
+        }, 900);
+      }
+
+      async function pushLocalDataToCloud(showMsg) {
+        const uDoc = cloudUserDoc();
+        if (!uDoc) return;
+        setCloudStatusUI('syncing', 'Uploading local bills & clients to cloud...');
+        try {
+          const batchOps = [];
+          for (const inv of savedInvoices) {
+            if (inv && inv.id) {
+              const clean = sanitizeForCloud(inv);
+              batchOps.push(uDoc.collection('invoices').doc(inv.id).set(clean, { merge: true }));
+            }
+          }
+          for (const cli of savedClients) {
+            if (cli && cli.id) {
+              const clean = sanitizeForCloud(cli);
+              batchOps.push(uDoc.collection('clients').doc(cli.id).set(clean, { merge: true }));
+            }
+          }
+          const sellerDef = loadStorage(STORAGE_KEY_SELLER, null);
+          if (sellerDef && typeof sellerDef === 'object') {
+            batchOps.push(uDoc.collection('settings').doc('sellerDefault').set(sanitizeForCloud(sellerDef), { merge: true }));
+          }
+          await Promise.all(batchOps);
+          cloudMarkSynced();
+          if (showMsg) showToast(`Synced ${savedInvoices.length} bills & ${savedClients.length} clients`);
+        } catch (err) {
+          setCloudStatusUI('synced', 'Sync warning — check internet / Firestore rules');
+          if (showMsg) showToast('Cloud sync error: ' + (err.message || 'Check rules'));
+        }
+      }
+
+      function attachCloudListeners() {
+        detachCloudListeners();
+        const uDoc = cloudUserDoc();
+        if (!uDoc) return;
+
+        // 1. Real-time Invoices
+        const unsubInv = uDoc.collection('invoices').onSnapshot((snap) => {
+          const cloudMap = new Map();
+          snap.forEach((doc) => {
+            const data = doc.data();
+            if (data && data.id) {
+              if (data.seller && !data.seller.logo) data.seller.logo = (loadStorage(STORAGE_KEY_SELLER, {}) || {}).logo || DEFAULT_LOGO_URI;
+              cloudMap.set(data.id, data);
+            }
+          });
+          if (cloudMap.size === 0 && savedInvoices.length > 0) {
+            // First-time cloud login: keep local bills & push them up
+            pushLocalDataToCloud(false);
+            return;
+          }
+          const merged = Array.from(cloudMap.values()).sort((a, b) => {
+            const ta = String(b.savedAt || b.updatedAt || b.invoiceDate || '');
+            const tb = String(a.savedAt || a.updatedAt || a.invoiceDate || '');
+            return ta.localeCompare(tb);
+          });
+          savedInvoices = merged;
+          saveStorage(STORAGE_KEY_HISTORY, savedInvoices);
+          updateHistoryBadge();
+          const modal = document.getElementById('historyModal');
+          if (modal && !modal.classList.contains('hidden')) renderHistoryModal();
+          cloudMarkSynced();
+        }, (err) => {
+          console.warn('Invoice listener error:', err);
+          setCloudStatusUI('synced', 'Firestore rule error: check security rules in setup');
+        });
+
+        // 2. Real-time Clients
+        const unsubCli = uDoc.collection('clients').onSnapshot((snap) => {
+          const cloudClients = [];
+          snap.forEach((doc) => {
+            const data = doc.data();
+            if (data && data.id) cloudClients.push(data);
+          });
+          if (cloudClients.length === 0 && savedClients.length > 0) {
+            for (const c of savedClients) cloudSaveClient(c);
+            return;
+          }
+          savedClients = cloudClients;
+          saveStorage(STORAGE_KEY_CLIENTS, savedClients);
+          renderQuickClientDropdown();
+          const modal = document.getElementById('historyModal');
+          if (modal && !modal.classList.contains('hidden')) renderHistoryModal();
+        }, (err) => console.warn('Client listener error:', err));
+
+        // 3. Real-time Seller/Bank Defaults
+        const unsubSet = uDoc.collection('settings').doc('sellerDefault').onSnapshot((doc) => {
+          if (!doc.exists) return;
+          const data = doc.data();
+          if (!data || typeof data !== 'object') return;
+          data.logo = data.logo || (loadStorage(STORAGE_KEY_SELLER, {}) || {}).logo || DEFAULT_LOGO_URI;
+          saveStorage(STORAGE_KEY_SELLER, data);
+          if (data.bankName && !state.bank.bankName) {
+            state.bank.bankName = data.bankName;
+          }
+          if (data.accountNo && !state.bank.accountNo) state.bank.accountNo = data.accountNo;
+          if (data.ifscCode && !state.bank.ifscCode) state.bank.ifscCode = data.ifscCode;
+          if (data.upiId && !state.bank.upiId) state.bank.upiId = data.upiId;
+        }, (err) => console.warn('Settings listener error:', err));
+
+        cloudState.unsubs.push(unsubInv, unsubCli, unsubSet);
+      }
+
+      function initFirebaseCloud() {
+        const cfg = getActiveFirebaseConfig();
+        const cfgInput = document.getElementById('cloudConfigInput');
+        if (cfg && cfgInput) cfgInput.value = JSON.stringify(cfg, null, 2);
+
+        if (!cfg) {
+          cloudState.configured = false;
+          setCloudStatusUI('local');
+          return;
+        }
+        if (typeof firebase === 'undefined' || !firebase.initializeApp) {
+          cloudState.configured = false;
+          setCloudStatusUI('local', 'Firebase SDK load nahi hua (internet check karein).');
+          return;
+        }
+        try {
+          if (!firebase.apps || firebase.apps.length === 0) {
+            cloudState.app = firebase.initializeApp(cfg);
+          } else {
+            cloudState.app = firebase.app();
+          }
+          cloudState.auth = firebase.auth();
+          cloudState.db = firebase.firestore();
+          cloudState.configured = true;
+
+          cloudState.auth.onAuthStateChanged((user) => {
+            cloudState.user = user || null;
+            if (user) {
+              setCloudStatusUI('syncing', 'Connecting to your private cloud data...');
+              attachCloudListeners();
+            } else {
+              detachCloudListeners();
+              setCloudStatusUI('signed_out');
+            }
+          });
+        } catch (err) {
+          console.warn('Firebase init error:', err);
+          cloudState.configured = false;
+          setCloudStatusUI('local', 'Firebase config error: ' + (err.message || 'Check config'));
+        }
+      }
+
+      if (!Array.isArray(savedClients)) savedClients = [];
+      let activeHistTab = 'invoices';
+      let histSearchQuery = '';
+      let histClientFilterVal = '';
+
+      function getDocMeta(docTitle) {
+        if (docTitle === 'PROFORMA INVOICE') return { prefix: 'PI', label: 'PI No.' };
+        if (docTitle === 'BILL OF SUPPLY') return { prefix: 'BOS', label: 'BOS No.' };
+        if (docTitle === 'DELIVERY CHALLAN') return { prefix: 'DC', label: 'Challan No.' };
+        if (docTitle === 'CREDIT NOTE') return { prefix: 'CN', label: 'CN No.' };
+        return { prefix: 'INV', label: 'Invoice No.' };
+      }
+
+      function nextInvoiceNumber(docTitle) {
+        const meta = getDocMeta(docTitle || 'TAX INVOICE');
+        const d = new Date();
+        const year = d.getFullYear();
+        const fyStart = d.getMonth() >= 3 ? year : year - 1;
+        const fy = `${fyStart}-${String(fyStart + 1).slice(-2)}`;
+        const count = savedInvoices.filter((x) => (x.docTitle || 'TAX INVOICE') === (docTitle || 'TAX INVOICE')).length + 1;
+        if (docTitle === 'PROFORMA INVOICE') {
+          return `PI-${String(count).padStart(3, '0')}`;
+        }
+        return `${meta.prefix}/${fy}/${String(count).padStart(3, '0')}`;
+      }
+
+      function createInitialState() {
+        const storedSeller = Object.assign({}, defaultSeller, loadStorage(STORAGE_KEY_SELLER, {}));
+        return {
+          id: 'inv_' + Date.now(),
+          accent: '#0f172a',
+          docTitle: 'TAX INVOICE',
+          invoiceNo: nextInvoiceNumber(),
+          invoiceDate: todayStr(),
+          dueDate: '',
+          orderRef: '',
+          reverseCharge: 'No',
+          challan: {
+            purpose: 'Job Work (Painting & Finishing)',
+            transportMode: 'Road / Local Delivery',
+            vehicleNo: '',
+            expectedReturn: ''
+          },
+          creditNote: {
+            origInvNo: '',
+            origInvDate: '',
+            reason: 'Sales Return'
+          },
+          invoiceCopy: 'Original for Recipient',
+          taxInclusive: false,
+          roundOff: true,
+          shippingCharge: 0,
+          shippingGst: 18,
+          placeOfSupply: storedSeller.stateCode || '07',
+          seller: {
+            name: storedSeller.name || 'Your Business Name',
+            gstin: storedSeller.gstin || '',
+            stateCode: storedSeller.stateCode || '07',
+            address: storedSeller.address || '',
+            phone: storedSeller.phone || '',
+            email: storedSeller.email || '',
+            logo: storedSeller.logo || DEFAULT_LOGO_URI
+          },
+          buyer: {
+            name: 'Sample Customer',
+            gstin: '',
+            stateCode: '07',
+            address: 'Connaught Place, New Delhi - 110001',
+            phone: '',
+            email: ''
+          },
+          shipTo: {
+            sameAsBill: true,
+            name: '',
+            gstin: '',
+            stateCode: '07',
+            address: '',
+            phone: ''
+          },
+          bank: {
+            bankName: storedSeller.bankName || '',
+            accountNo: storedSeller.accountNo || defaultSeller.accountNo,
+            ifscCode: storedSeller.ifscCode || defaultSeller.ifscCode,
+            upiId: storedSeller.upiId || defaultSeller.upiId
+          },
+          signatoryLabel: storedSeller.signatoryLabel || 'Authorized Signatory',
+          notes: storedSeller.notes || defaultSeller.notes,
+          items: [
+            {
+              id: 'item_1',
+              name: 'Handcrafted Resin Ganesha Idol (3.5 Inch)',
+              hsn: '3926',
+              qty: 2,
+              unit: 'PCS',
+              rate: 499,
+              discountPct: 0,
+              gstRate: 18
+            },
+            {
+              id: 'item_2',
+              name: 'Wooden Tracing Board',
+              hsn: '4420',
+              qty: 1,
+              unit: 'SET',
+              rate: 699,
+              discountPct: 10,
+              gstRate: 12
+            }
+          ]
+        };
+      }
+
+      let state = createInitialState();
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getStateObj(code) {
+        return INDIAN_STATES.find((s) => s.code === code) || { code: code || '07', name: 'Delhi' };
+      }
+
+      function fmtINR(num) {
+        const val = Number.isFinite(num) ? num : 0;
+        return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function fmtDate(iso) {
+        if (!iso) return '';
+        const parts = iso.split('-');
+        if (parts.length !== 3) return iso;
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const m = parseInt(parts[1], 10) - 1;
+        return `${parts[2]} ${months[m] || parts[1]} ${parts[0]}`;
+      }
+
+      function numberToIndianWords(num) {
+        const rounded = Math.round((Number(num) || 0) * 100) / 100;
+        const rupees = Math.floor(rounded);
+        const paise = Math.round((rounded - rupees) * 100);
+
+        const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+          'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+        function twoDigits(n) {
+          if (n < 20) return ones[n];
+          const t = Math.floor(n / 10);
+          const o = n % 10;
+          return tens[t] + (o ? ' ' + ones[o] : '');
+        }
+
+        function threeDigits(n) {
+          const h = Math.floor(n / 100);
+          const rem = n % 100;
+          return (h ? ones[h] + ' Hundred' + (rem ? ' ' : '') : '') + (rem ? twoDigits(rem) : '');
+        }
+
+        function convertWhole(n) {
+          if (n === 0) return 'Zero';
+          const parts = [];
+          const crore = Math.floor(n / 10000000);
+          n %= 10000000;
+          const lakh = Math.floor(n / 100000);
+          n %= 100000;
+          const thousand = Math.floor(n / 1000);
+          n %= 1000;
+          if (crore) parts.push(convertWhole(crore) + ' Crore');
+          if (lakh) parts.push(twoDigits(lakh) + ' Lakh');
+          if (thousand) parts.push(twoDigits(thousand) + ' Thousand');
+          if (n) parts.push(threeDigits(n));
+          return parts.join(' ');
+        }
+
+        let result = 'INR ' + convertWhole(rupees) + ' Rupees';
+        if (paise > 0) {
+          result += ' and ' + twoDigits(paise) + ' Paise';
+        }
+        return result + ' Only';
+      }
+
+      function calculateInvoice() {
+        const isIntra = state.seller.stateCode === state.placeOfSupply;
+        const lineResults = [];
+        const hsnMap = {};
+
+        let totalQty = 0;
+        let totalDiscount = 0;
+        let subtotalTaxable = 0;
+        let totalCgst = 0;
+        let totalSgst = 0;
+        let totalIgst = 0;
+
+        for (const item of state.items) {
+          const qty = Math.max(0, Number(item.qty) || 0);
+          const rate = Math.max(0, Number(item.rate) || 0);
+          const discPct = Math.min(100, Math.max(0, Number(item.discountPct) || 0));
+          const gstRate = state.docTitle === 'BILL OF SUPPLY' ? 0 : Math.max(0, Number(item.gstRate) || 0);
+
+          const gross = qty * rate;
+          const afterDisc = gross * (1 - discPct / 100);
+          const discountAmt = gross - afterDisc;
+
+          let taxable = afterDisc;
+          let taxAmt = 0;
+          if (state.taxInclusive && gstRate > 0) {
+            taxable = afterDisc / (1 + gstRate / 100);
+            taxAmt = afterDisc - taxable;
+          } else {
+            taxAmt = taxable * (gstRate / 100);
+          }
+
+          const cgst = isIntra ? taxAmt / 2 : 0;
+          const sgst = isIntra ? taxAmt / 2 : 0;
+          const igst = isIntra ? 0 : taxAmt;
+          const lineTotal = taxable + taxAmt;
+
+          totalQty += qty;
+          totalDiscount += discountAmt;
+          subtotalTaxable += taxable;
+          totalCgst += cgst;
+          totalSgst += sgst;
+          totalIgst += igst;
+
+          const hsnKey = `${(item.hsn || 'N/A').trim()}_${gstRate}`;
+          if (!hsnMap[hsnKey]) {
+            hsnMap[hsnKey] = {
+              hsn: (item.hsn || '—').trim(),
+              gstRate,
+              taxable: 0,
+              cgst: 0,
+              sgst: 0,
+              igst: 0,
+              totalTax: 0
+            };
+          }
+          hsnMap[hsnKey].taxable += taxable;
+          hsnMap[hsnKey].cgst += cgst;
+          hsnMap[hsnKey].sgst += sgst;
+          hsnMap[hsnKey].igst += igst;
+          hsnMap[hsnKey].totalTax += taxAmt;
+
+          lineResults.push({
+            ...item,
+            qty,
+            rate,
+            discPct,
+            gstRate,
+            discountAmt,
+            taxable,
+            cgst,
+            sgst,
+            igst,
+            taxAmt,
+            lineTotal
+          });
+        }
+
+        const shippingRaw = Math.max(0, Number(state.shippingCharge) || 0);
+        const shipGstRate = state.docTitle === 'BILL OF SUPPLY' ? 0 : Math.max(0, Number(state.shippingGst) || 0);
+        let shippingTaxable = shippingRaw;
+        let shippingTax = 0;
+        if (shippingRaw > 0) {
+          if (state.taxInclusive && shipGstRate > 0) {
+            shippingTaxable = shippingRaw / (1 + shipGstRate / 100);
+            shippingTax = shippingRaw - shippingTaxable;
+          } else {
+            shippingTax = shippingTaxable * (shipGstRate / 100);
+          }
+          const sCgst = isIntra ? shippingTax / 2 : 0;
+          const sSgst = isIntra ? shippingTax / 2 : 0;
+          const sIgst = isIntra ? 0 : shippingTax;
+          totalCgst += sCgst;
+          totalSgst += sSgst;
+          totalIgst += sIgst;
+          subtotalTaxable += shippingTaxable;
+
+          const sKey = `9968_${shipGstRate}`;
+          if (!hsnMap[sKey]) {
+            hsnMap[sKey] = {
+              hsn: '9968',
+              gstRate: shipGstRate,
+              taxable: 0,
+              cgst: 0,
+              sgst: 0,
+              igst: 0,
+              totalTax: 0
+            };
+          }
+          hsnMap[sKey].taxable += shippingTaxable;
+          hsnMap[sKey].cgst += sCgst;
+          hsnMap[sKey].sgst += sSgst;
+          hsnMap[sKey].igst += sIgst;
+          hsnMap[sKey].totalTax += shippingTax;
+        }
+
+        const totalTax = totalCgst + totalSgst + totalIgst;
+        const rawGrandTotal = subtotalTaxable + totalTax;
+        const grandTotal = state.roundOff ? Math.round(rawGrandTotal) : rawGrandTotal;
+        const roundOffAmt = grandTotal - rawGrandTotal;
+
+        return {
+          isIntra,
+          lineResults,
+          hsnSummary: Object.values(hsnMap),
+          totalQty,
+          totalDiscount,
+          shippingTaxable,
+          shippingTax,
+          subtotalTaxable,
+          totalCgst,
+          totalSgst,
+          totalIgst,
+          totalTax,
+          rawGrandTotal,
+          roundOffAmt,
+          grandTotal,
+          amountInWords: numberToIndianWords(grandTotal)
+        };
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      function populateStateSelect(elId, selectedCode) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.innerHTML = INDIAN_STATES.map(
+          (s) => `<option value="${s.code}" ${s.code === selectedCode ? 'selected' : ''}>${s.name} (${s.code})</option>`
+        ).join('');
+      }
+
+      function validateGstinHint() {
+        const val = (state.seller.gstin || '').trim().toUpperCase();
+        const el = document.getElementById('sellerGstinStatus');
+        if (!el) return;
+        if (!val) {
+          el.textContent = '15-character GSTIN (optional for preview)';
+          el.className = 'mt-0.5 text-[10px] text-slate-400';
+          return;
+        }
+        const re = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+        if (re.test(val)) {
+          el.textContent = `Valid GSTIN format (State code ${val.slice(0, 2)})`;
+          el.className = 'mt-0.5 text-[10px] font-medium text-emerald-600';
+        } else {
+          el.textContent = 'Check format: e.g. 07AAAAA0000A1Z5 (15 chars)';
+          el.className = 'mt-0.5 text-[10px] font-medium text-amber-600';
+        }
+      }
+
+      function validateBuyerGstinHint() {
+        const val = (state.buyer.gstin || '').trim().toUpperCase();
+        const el = document.getElementById('buyerGstinStatus');
+        if (!el) return;
+        if (!val) {
+          el.textContent = 'Type GSTIN to auto-detect state / fill saved client';
+          el.className = 'mt-0.5 text-[10px] text-slate-400';
+          return;
+        }
+        const re = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+        if (re.test(val)) {
+          const st = INDIAN_STATES.find((s) => s.code === val.slice(0, 2));
+          el.textContent = st ? `Valid GSTIN • ${st.name} (${st.code})` : `Valid GSTIN format`;
+          el.className = 'mt-0.5 text-[10px] font-medium text-emerald-600';
+        } else if (val.length >= 2) {
+          const st = INDIAN_STATES.find((s) => s.code === val.slice(0, 2));
+          el.textContent = st ? `Detected ${st.name} (${st.code}) — ${15 - val.length} char(s) left` : 'Check format: e.g. 03NUBPK1672N1Z9 (15 chars)';
+          el.className = 'mt-0.5 text-[10px] font-medium text-amber-600';
+        } else {
+          el.textContent = `${15 - val.length} char(s) remaining`;
+          el.className = 'mt-0.5 text-[10px] text-slate-500';
+        }
+      }
+
+      function syncInputsFromState() {
+        document.getElementById('docTitle').value = state.docTitle;
+        document.getElementById('invoiceNo').value = state.invoiceNo;
+        document.getElementById('invoiceDate').value = state.invoiceDate;
+        document.getElementById('dueDate').value = state.dueDate;
+        document.getElementById('orderRef').value = state.orderRef;
+        document.getElementById('reverseCharge').value = state.reverseCharge;
+        document.getElementById('invoiceCopy').value = state.invoiceCopy || 'Original for Recipient';
+        if (!state.challan) {
+          state.challan = { purpose: 'Job Work (Painting & Finishing)', transportMode: 'Road / Local Delivery', vehicleNo: '', expectedReturn: '' };
+        }
+        document.getElementById('challanPurpose').value = state.challan.purpose || '';
+        document.getElementById('challanTransport').value = state.challan.transportMode || 'Road / Local Delivery';
+        document.getElementById('challanVehicle').value = state.challan.vehicleNo || '';
+        document.getElementById('challanReturnDate').value = state.challan.expectedReturn || '';
+        document.getElementById('challanDetailsCard').classList.toggle('hidden', state.docTitle !== 'DELIVERY CHALLAN');
+        if (!state.creditNote) {
+          state.creditNote = { origInvNo: '', origInvDate: '', reason: 'Sales Return' };
+        }
+        document.getElementById('cnOrigInvNo').value = state.creditNote.origInvNo || '';
+        document.getElementById('cnOrigInvDate').value = state.creditNote.origInvDate || '';
+        document.getElementById('cnReason').value = state.creditNote.reason || 'Sales Return';
+        document.getElementById('creditNoteCard').classList.toggle('hidden', state.docTitle !== 'CREDIT NOTE');
+        document.getElementById('taxInclusiveToggle').checked = state.taxInclusive;
+        document.getElementById('roundOffToggle').checked = state.roundOff;
+        document.getElementById('shippingCharge').value = state.shippingCharge;
+        document.getElementById('shippingGst').value = String(state.shippingGst);
+
+        if (!state.shipTo) {
+          state.shipTo = { sameAsBill: true, name: '', stateCode: state.buyer.stateCode || '07', address: '', phone: '' };
+        }
+        populateStateSelect('sellerState', state.seller.stateCode);
+        populateStateSelect('buyerState', state.buyer.stateCode);
+        populateStateSelect('shipState', state.shipTo.stateCode || state.buyer.stateCode || '07');
+        populateStateSelect('placeOfSupply', state.placeOfSupply);
+
+        document.getElementById('sellerName').value = state.seller.name;
+        document.getElementById('sellerGstin').value = state.seller.gstin;
+        document.getElementById('sellerAddress').value = state.seller.address;
+        document.getElementById('sellerPhone').value = state.seller.phone;
+        document.getElementById('sellerEmail').value = state.seller.email;
+
+        document.getElementById('buyerName').value = state.buyer.name;
+        document.getElementById('buyerGstin').value = state.buyer.gstin;
+        document.getElementById('buyerAddress').value = state.buyer.address;
+        document.getElementById('buyerPhone').value = state.buyer.phone;
+        document.getElementById('buyerEmail').value = state.buyer.email;
+
+        document.getElementById('shipSameAsBill').checked = state.shipTo.sameAsBill !== false;
+        document.getElementById('shipName').value = state.shipTo.name || '';
+        document.getElementById('shipGstin').value = state.shipTo.gstin || '';
+        document.getElementById('shipAddress').value = state.shipTo.address || '';
+        document.getElementById('shipPhone').value = state.shipTo.phone || '';
+        document.getElementById('shipFieldsWrap').classList.toggle('hidden', state.shipTo.sameAsBill !== false);
+
+        document.getElementById('bankName').value = state.bank.bankName;
+        document.getElementById('accountNo').value = state.bank.accountNo;
+        document.getElementById('ifscCode').value = state.bank.ifscCode;
+        document.getElementById('upiId').value = state.bank.upiId;
+        document.getElementById('signatoryLabel').value = state.signatoryLabel;
+        document.getElementById('invoiceNotes').value = state.notes;
+
+        validateGstinHint();
+        validateBuyerGstinHint();
+        renderQuickClientDropdown();
+        renderItemsEditor();
+        renderPreview();
+        updateHistoryBadge();
+      }
+
+      function renderItemsEditor() {
+        const container = document.getElementById('itemsContainer');
+        if (!container) return;
+
+        if (state.items.length === 0) {
+          container.innerHTML = `<div class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">No items added yet. Click <strong>Add Item</strong> above.</div>`;
+          return;
+        }
+
+        container.innerHTML = state.items.map((item, idx) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3" data-item-id="${escapeHtml(item.id)}">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-500">ITEM #${idx + 1}</span>
+              <button type="button" data-action="remove-item" data-id="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50">
+                Remove
+              </button>
+            </div>
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-12 sm:col-span-8">
+                <label class="field-label">Description</label>
+                <input type="text" data-field="name" data-id="${escapeHtml(item.id)}" class="input-field item-input" value="${escapeHtml(item.name)}" placeholder="Product or service name" />
+              </div>
+              <div class="col-span-6 sm:col-span-4">
+                <label class="field-label">HSN / SAC</label>
+                <input type="text" data-field="hsn" data-id="${escapeHtml(item.id)}" class="input-field item-input" value="${escapeHtml(item.hsn)}" placeholder="e.g. 3926" />
+              </div>
+              <div class="col-span-4 sm:col-span-2">
+                <label class="field-label">Qty</label>
+                <input type="number" min="0" step="0.01" data-field="qty" data-id="${escapeHtml(item.id)}" class="input-field item-input" value="${escapeHtml(item.qty)}" />
+              </div>
+              <div class="col-span-4 sm:col-span-2">
+                <label class="field-label">Unit</label>
+                <select data-field="unit" data-id="${escapeHtml(item.id)}" class="input-field item-input">
+                  ${['PCS', 'NOS', 'SET', 'BOX', 'PAIR', 'KG', 'GM', 'MTR', 'HRS'].map(
+                    (u) => `<option value="${u}" ${item.unit === u ? 'selected' : ''}>${u}</option>`
+                  ).join('')}
+                </select>
+              </div>
+              <div class="col-span-4 sm:col-span-3">
+                <label class="field-label">${state.taxInclusive ? 'Rate (Incl.)' : 'Rate (₹)'}</label>
+                <input type="number" min="0" step="0.01" data-field="rate" data-id="${escapeHtml(item.id)}" class="input-field item-input" value="${escapeHtml(item.rate)}" />
+              </div>
+              <div class="col-span-6 sm:col-span-2">
+                <label class="field-label">Disc. %</label>
+                <input type="number" min="0" max="100" step="0.1" data-field="discountPct" data-id="${escapeHtml(item.id)}" class="input-field item-input" value="${escapeHtml(item.discountPct)}" />
+              </div>
+              <div class="col-span-6 sm:col-span-3">
+                <label class="field-label">GST %</label>
+                <select data-field="gstRate" data-id="${escapeHtml(item.id)}" class="input-field item-input">
+                  ${[0, 5, 12, 18, 28].map(
+                    (g) => `<option value="${g}" ${Number(item.gstRate) === g ? 'selected' : ''}>${g}%</option>`
+                  ).join('')}
+                </select>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderPreview() {
+        const calc = calculateInvoice();
+        const upiClean = (state.bank && state.bank.upiId ? state.bank.upiId : '').trim();
+        const upiNote = `Invoice ${(state.invoiceNo || '').replace(/[^a-zA-Z0-9\/-]+/g, ' ').trim()}`.trim();
+        const upiParams = upiClean
+          ? [
+              'pa=' + upiClean.replace(/\s+/g, ''),
+              'pn=' + encodeURIComponent((state.seller.name || 'Merchant').trim()),
+              'am=' + (Number(calc.grandTotal) || 0).toFixed(2),
+              'cu=INR',
+              'tn=' + encodeURIComponent(upiNote)
+            ].join('&')
+          : '';
+        const upiLink = (upiClean && state.docTitle !== 'CREDIT NOTE') ? `upi://pay?${upiParams}` : '';
+        let upiQrDataUrl = '';
+        if (upiLink) {
+          try { upiQrDataUrl = RN_QR.toDataUrl(upiLink); } catch (err) { upiQrDataUrl = ''; }
+        }
+        const sellerSt = getStateObj(state.seller.stateCode);
+        const buyerSt = getStateObj(state.buyer.stateCode);
+        const shipData = state.shipTo || { sameAsBill: true, name: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+        const shipSame = shipData.sameAsBill !== false;
+        const shipSt = getStateObj(shipSame ? state.buyer.stateCode : (shipData.stateCode || state.buyer.stateCode));
+        const posSt = getStateObj(state.placeOfSupply);
+        const accent = state.accent || '#0f172a';
+        const isBillOfSupply = state.docTitle === 'BILL OF SUPPLY';
+        const isChallan = state.docTitle === 'DELIVERY CHALLAN';
+        const docMeta = getDocMeta(state.docTitle);
+        const editorNoLbl = document.getElementById('invoiceNoLabel');
+        if (editorNoLbl) editorNoLbl.textContent = docMeta.label;
+        const isCreditNote = state.docTitle === 'CREDIT NOTE';
+        const challanCardEl = document.getElementById('challanDetailsCard');
+        if (challanCardEl) challanCardEl.classList.toggle('hidden', !isChallan);
+        const cnCardEl = document.getElementById('creditNoteCard');
+        if (cnCardEl) cnCardEl.classList.toggle('hidden', !isCreditNote);
+
+        // Update tax mode banner
+        const banner = document.getElementById('taxModeBanner');
+        const bannerTitle = document.getElementById('taxModeTitle');
+        const bannerSub = document.getElementById('taxModeSub');
+        if (isCreditNote) {
+          banner.className = 'flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs';
+          bannerTitle.className = 'font-bold text-rose-900';
+          bannerTitle.textContent = 'Credit Note (GST Adjustment / Return)';
+          bannerSub.className = 'text-[11px] text-rose-800';
+          bannerSub.textContent = `Against invoice: ${(state.creditNote && state.creditNote.origInvNo) || 'Enter below'} • UPI pay button hidden.`;
+        } else if (isChallan) {
+          banner.className = 'flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs';
+          bannerTitle.className = 'font-bold text-amber-900';
+          bannerTitle.textContent = 'Delivery Challan (Not for Sale)';
+          bannerSub.className = 'text-[11px] text-amber-800';
+          bannerSub.textContent = 'Movement of goods format — no GST or UPI payment box.';
+        } else if (isBillOfSupply) {
+          banner.className = 'flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs';
+          bannerTitle.className = 'font-bold text-slate-800';
+          bannerTitle.textContent = 'Bill of Supply (0% GST)';
+          bannerSub.className = 'text-[11px] text-slate-600';
+          bannerSub.textContent = 'No tax is charged on a Bill of Supply.';
+        } else if (calc.isIntra) {
+          banner.className = 'flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs';
+          bannerTitle.className = 'font-bold text-emerald-900';
+          bannerTitle.textContent = 'Intra-State Supply (CGST + SGST)';
+          bannerSub.className = 'text-[11px] text-emerald-700';
+          bannerSub.textContent = `Seller (${sellerSt.code}) & Place of Supply (${posSt.code}) match.`;
+        } else {
+          banner.className = 'flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs';
+          bannerTitle.className = 'font-bold text-indigo-900';
+          bannerTitle.textContent = 'Inter-State Supply (IGST)';
+          bannerSub.className = 'text-[11px] text-indigo-700';
+          bannerSub.textContent = `Seller (${sellerSt.code}) → Place of Supply (${posSt.code}).`;
+        }
+
+        const itemRows = calc.lineResults.map((item, i) => `
+          <tr class="border-b border-slate-200">
+            <td class="px-2 py-2 text-center text-slate-500">${i + 1}</td>
+            <td class="px-2 py-2">
+              <div class="font-semibold text-slate-900">${escapeHtml(item.name || 'Item')}</div>
+            </td>
+            <td class="px-2 py-2 text-center text-slate-600">${escapeHtml(item.hsn || '—')}</td>
+            <td class="px-2 py-2 text-right whitespace-nowrap">${item.qty} ${escapeHtml(item.unit)}</td>
+            <td class="px-2 py-2 text-right whitespace-nowrap">${fmtINR(item.rate)}</td>
+            <td class="px-2 py-2 text-right whitespace-nowrap text-slate-600">${item.discPct > 0 ? item.discPct + '%' : '—'}</td>
+            <td class="px-2 py-2 text-right whitespace-nowrap font-medium">${fmtINR(item.taxable)}</td>
+            ${!isBillOfSupply ? (
+              calc.isIntra
+                ? `<td class="px-2 py-2 text-right whitespace-nowrap">
+                    <div>${fmtINR(item.cgst + item.sgst)}</div>
+                    <div class="text-[9.5px] text-slate-500">${item.gstRate / 2}% + ${item.gstRate / 2}%</div>
+                  </td>`
+                : `<td class="px-2 py-2 text-right whitespace-nowrap">
+                    <div>${fmtINR(item.igst)}</div>
+                    <div class="text-[9.5px] text-slate-500">IGST ${item.gstRate}%</div>
+                  </td>`
+            ) : ''}
+            <td class="px-2 py-2 text-right whitespace-nowrap font-bold text-slate-900">${fmtINR(item.lineTotal)}</td>
+          </tr>
+        `).join('');
+
+        const hsnRows = calc.hsnSummary.map((row) => `
+          <tr class="border-b border-slate-200">
+            <td class="px-2 py-1.5 text-left font-medium">${escapeHtml(row.hsn)}</td>
+            <td class="px-2 py-1.5 text-right">${fmtINR(row.taxable)}</td>
+            ${calc.isIntra
+              ? `<td class="px-2 py-1.5 text-center">${row.gstRate / 2}%</td>
+                 <td class="px-2 py-1.5 text-right">${fmtINR(row.cgst)}</td>
+                 <td class="px-2 py-1.5 text-center">${row.gstRate / 2}%</td>
+                 <td class="px-2 py-1.5 text-right">${fmtINR(row.sgst)}</td>`
+              : `<td class="px-2 py-1.5 text-center">${row.gstRate}%</td>
+                 <td class="px-2 py-1.5 text-right">${fmtINR(row.igst)}</td>`
+            }
+            <td class="px-2 py-1.5 text-right font-semibold">${fmtINR(row.totalTax)}</td>
+          </tr>
+        `).join('');
+
+        const preview = document.getElementById('invoicePreview');
+        if (!preview) return;
+
+        if (isChallan) {
+          const ch = state.challan || { purpose: 'Job Work (Painting & Finishing)', transportMode: 'Road / Local Delivery', vehicleNo: '', expectedReturn: '' };
+          const chRows = state.items.map((item, i) => {
+            const qty = Math.max(0, Number(item.qty) || 0);
+            const rate = Math.max(0, Number(item.rate) || 0);
+            const estVal = qty * rate;
+            return `
+              <tr class="border-b border-slate-200">
+                <td class="px-2 py-2.5 text-center text-slate-500">${i + 1}</td>
+                <td class="px-2 py-2.5 font-semibold text-slate-900">${escapeHtml(item.name || 'Item')}</td>
+                <td class="px-2 py-2.5 text-center text-slate-600">${escapeHtml(item.hsn || '—')}</td>
+                <td class="px-2 py-2.5 text-right whitespace-nowrap">${qty} ${escapeHtml(item.unit || 'PCS')}</td>
+                <td class="px-2 py-2.5 text-right whitespace-nowrap">${fmtINR(rate)}</td>
+                <td class="px-2 py-2.5 text-right whitespace-nowrap font-bold text-slate-900">${fmtINR(estVal)}</td>
+              </tr>
+            `;
+          }).join('');
+          const chTotalQty = state.items.reduce((s, it) => s + Math.max(0, Number(it.qty) || 0), 0);
+          const chTotalVal = state.items.reduce((s, it) => s + (Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.rate) || 0)), 0);
+          const targetName = shipSame ? (state.buyer.name || 'Consignee Name') : (shipData.name || state.buyer.name || 'Consignee Name');
+          const targetAddr = shipSame ? (state.buyer.address || '') : (shipData.address || state.buyer.address || '');
+          const targetSt = shipSame ? buyerSt : shipSt;
+          const targetGstin = shipSame ? (state.buyer.gstin || '') : (shipData.gstin || '');
+          const targetPhone = shipSame ? (state.buyer.phone || '') : (shipData.phone || state.buyer.phone || '');
+
+          preview.innerHTML = `
+            <div class="flex flex-col justify-between gap-3 border-b-2 pb-4 sm:flex-row sm:items-start" style="border-color: ${accent};">
+              <div class="flex items-start gap-3 sm:max-w-[65%]">
+                ${state.seller.logo ? `<img src="${state.seller.logo}" alt="${escapeHtml(state.seller.name || 'Logo')}" class="h-16 w-auto max-w-[115px] shrink-0 object-contain sm:h-20" />` : ''}
+                <div>
+                  <div class="text-xl font-extrabold tracking-tight leading-tight" style="color: ${accent};">${escapeHtml(state.seller.name || 'Your Business Name')}</div>
+                  ${state.seller.address ? `<div class="mt-1 whitespace-pre-line text-[11px] text-slate-600">${escapeHtml(state.seller.address)}</div>` : ''}
+                  <div class="mt-1.5 space-y-0.5 text-[11px] text-slate-700">
+                    ${state.seller.gstin ? `<div><span class="font-semibold">GSTIN/UIN:</span> <span class="font-bold tracking-wide text-slate-900">${escapeHtml(state.seller.gstin.toUpperCase())}</span></div>` : ''}
+                    <div><span class="font-semibold">State:</span> ${escapeHtml(sellerSt.name)} (${escapeHtml(sellerSt.code)})</div>
+                    ${state.seller.phone ? `<div>Mob.: ${escapeHtml(state.seller.phone)}</div>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="text-left sm:text-right shrink-0">
+                <div class="print-exact inline-block rounded px-2.5 py-1 text-xs font-extrabold tracking-widest text-white" style="background: ${accent}; color: #ffffff; border: 1.5px solid ${accent}; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+                  DELIVERY CHALLAN
+                </div>
+                <div class="mt-2 space-y-0.5 text-[11px]">
+                  <div><span class="font-semibold text-slate-500">Challan No.:</span> <span class="font-bold text-slate-900">${escapeHtml(state.invoiceNo || '—')}</span></div>
+                  <div><span class="font-semibold text-slate-500">Date:</span> ${escapeHtml(fmtDate(state.invoiceDate) || '—')}</div>
+                  <div class="text-slate-600">Original for Consignee</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="print-exact mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-center text-[10.5px] font-bold text-amber-900" style="-webkit-print-color-adjust: exact; print-color-adjust: exact;">
+              ${escapeHtml(ch.purpose || 'Movement of Goods')} &nbsp;•&nbsp; NOT FOR SALE (Not a Tax Invoice)
+            </div>
+
+            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <div class="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Consignee (Deliver To)</div>
+                <div class="mt-1 text-[12.5px] font-bold text-slate-900">${escapeHtml(targetName)}</div>
+                ${targetAddr ? `<div class="mt-0.5 whitespace-pre-line text-[10.5px] text-slate-600">${escapeHtml(targetAddr)}</div>` : ''}
+                <div class="mt-1 space-y-0.5 text-[10.5px] text-slate-700">
+                  <div><span class="font-semibold">State:</span> ${escapeHtml(targetSt.name)} (${escapeHtml(targetSt.code)})</div>
+                  <div>${targetPhone ? `Ph: ${escapeHtml(targetPhone)}` : ''}${targetPhone && targetGstin ? ' • ' : ''}${targetGstin ? `GSTIN: ${escapeHtml(targetGstin.toUpperCase())}` : (!targetPhone ? 'GSTIN: Unregistered / Optional' : '')}</div>
+                </div>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-[10.5px]">
+                <div class="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Dispatch &amp; Transport Details</div>
+                <div class="mt-1.5 space-y-1">
+                  <div><span class="font-semibold text-slate-600">Purpose:</span> <span class="font-semibold text-slate-900">${escapeHtml(ch.purpose || '—')}</span></div>
+                  <div><span class="font-semibold text-slate-600">Mode of Transport:</span> <span class="text-slate-900">${escapeHtml(ch.transportMode || '—')}</span></div>
+                  ${ch.vehicleNo ? `<div><span class="font-semibold text-slate-600">Vehicle No.:</span> <span class="font-semibold text-slate-900">${escapeHtml(ch.vehicleNo.toUpperCase())}</span></div>` : ''}
+                  <div><span class="font-semibold text-slate-600">Place of Supply:</span> <span class="text-slate-900">${escapeHtml(posSt.name)} (${escapeHtml(posSt.code)})</span></div>
+                  ${ch.expectedReturn ? `<div><span class="font-semibold text-slate-600">Expected Return:</span> <span class="text-slate-900">${escapeHtml(fmtDate(ch.expectedReturn))}</span></div>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 overflow-x-auto">
+              <table class="w-full border-collapse text-[11px]">
+                <thead>
+                  <tr class="print-exact text-white" style="background: ${accent}; color: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+                    <th class="px-2 py-2 text-center font-semibold">#</th>
+                    <th class="px-2 py-2 text-left font-semibold">Description of Goods</th>
+                    <th class="px-2 py-2 text-center font-semibold">HSN Code</th>
+                    <th class="px-2 py-2 text-right font-semibold">Qty / Unit</th>
+                    <th class="px-2 py-2 text-right font-semibold">Est. Rate</th>
+                    <th class="px-2 py-2 text-right font-semibold">Est. Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${chRows || '<tr><td colspan="6" class="py-4 text-center text-slate-400">No items added</td></tr>'}
+                  <tr class="border-t-2 bg-slate-50 font-extrabold text-slate-900" style="border-color: ${accent};">
+                    <td colspan="3" class="px-2 py-2.5 text-left">Total Quantity &amp; Estimated Value (Taxable)</td>
+                    <td class="px-2 py-2.5 text-right whitespace-nowrap">${chTotalQty}</td>
+                    <td></td>
+                    <td class="px-2 py-2.5 text-right whitespace-nowrap">${fmtINR(chTotalVal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Estimated Value in Words</div>
+              <div class="mt-0.5 text-[11.5px] font-bold text-slate-900">${escapeHtml(numberToIndianWords(chTotalVal))} <span class="font-medium text-slate-600">(Not a Tax Invoice — No GST Charged)</span></div>
+            </div>
+
+            <div class="mt-4">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Declaration / Notes</div>
+              <div class="mt-1 space-y-0.5 text-[10.5px] text-slate-600">
+                <div>1. This Delivery Challan covers movement of goods (Rule 55 of CGST Rules, 2017) and is NOT a Tax Invoice.</div>
+                <div>2. Goods remain the property of ${escapeHtml(state.seller.name || 'the consignor')} unless sold under a separate Tax Invoice.</div>
+                <div>3. Please check quantity and condition upon receipt and notify immediately in case of any discrepancy.</div>
+              </div>
+            </div>
+
+            <div class="mt-8 grid grid-cols-1 gap-6 border-t border-slate-200 pt-4 sm:grid-cols-2">
+              <div>
+                <div class="mt-10 w-52 border-t border-slate-400 pt-1 text-[10.5px] font-semibold text-slate-800">Receiver's Signature &amp; Stamp</div>
+                <div class="text-[9.5px] text-slate-500">Goods received in good condition</div>
+              </div>
+              <div class="flex flex-col sm:items-end">
+                <div class="text-[11px] font-semibold text-slate-800">For ${escapeHtml(state.seller.name || 'Business')}</div>
+                <div class="mt-10 w-44 border-t border-slate-400 pt-1 text-center text-[10.5px] font-semibold text-slate-700">
+                  ${escapeHtml(state.signatoryLabel || 'Authorized Signatory')}
+                </div>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        preview.innerHTML = `
+          <!-- Header -->
+          <div class="flex flex-col justify-between gap-3 border-b-2 pb-4 sm:flex-row sm:items-start" style="border-color: ${accent};">
+            <div class="flex items-start gap-3 sm:max-w-[65%]">
+              ${state.seller.logo ? `<img src="${state.seller.logo}" alt="${escapeHtml(state.seller.name || 'Logo')}" class="h-16 w-auto max-w-[115px] shrink-0 object-contain sm:h-20" />` : ''}
+              <div>
+                <div class="text-xl font-extrabold tracking-tight leading-tight" style="color: ${accent};">${escapeHtml(state.seller.name || 'Your Business Name')}</div>
+                ${state.seller.address ? `<div class="mt-1 whitespace-pre-line text-[11px] text-slate-600">${escapeHtml(state.seller.address)}</div>` : ''}
+                <div class="mt-1.5 space-y-0.5 text-[11px] text-slate-700">
+                  ${state.seller.gstin ? `<div><span class="font-semibold">GSTIN/UIN:</span> <span class="font-bold tracking-wide text-slate-900">${escapeHtml(state.seller.gstin.toUpperCase())}</span></div>` : `<div class="text-slate-400"><span class="font-semibold">GSTIN/UIN:</span> Not provided</div>`}
+                  <div><span class="font-semibold">State:</span> ${escapeHtml(sellerSt.name)} (${escapeHtml(sellerSt.code)})</div>
+                  ${state.seller.phone || state.seller.email ? `<div>${state.seller.phone ? `Mob.: ${escapeHtml(state.seller.phone)}` : ''}${state.seller.phone && state.seller.email ? ' • ' : ''}${state.seller.email ? escapeHtml(state.seller.email) : ''}</div>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="text-left sm:text-right shrink-0">
+              <div class="print-exact inline-block rounded px-2.5 py-1 text-xs font-extrabold tracking-widest text-white" style="background: ${accent}; color: #ffffff; border: 1.5px solid ${accent}; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+                ${escapeHtml(state.docTitle)}
+              </div>
+              <div class="mt-2 space-y-0.5 text-[11px]">
+                <div><span class="font-semibold text-slate-500">${escapeHtml(docMeta.label)}:</span> <span class="font-bold text-slate-900">${escapeHtml(state.invoiceNo || '—')}</span></div>
+                <div><span class="font-semibold text-slate-500">Date:</span> ${escapeHtml(fmtDate(state.invoiceDate) || '—')}</div>
+                ${state.dueDate ? `<div><span class="font-semibold text-slate-500">Due Date:</span> ${escapeHtml(fmtDate(state.dueDate))}</div>` : ''}
+                ${state.orderRef ? `<div><span class="font-semibold text-slate-500">Order / PO:</span> ${escapeHtml(state.orderRef)}</div>` : ''}
+                <div><span class="font-semibold text-slate-500">Reverse Charge:</span> ${escapeHtml(state.reverseCharge)}</div>
+              </div>
+            </div>
+          </div>
+
+          ${isCreditNote ? `
+            <div class="print-exact mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-[10.5px] font-semibold text-rose-900" style="-webkit-print-color-adjust: exact; print-color-adjust: exact;">
+              <div><span class="font-bold">Against Original Invoice:</span> ${escapeHtml((state.creditNote && state.creditNote.origInvNo) || '—')}${state.creditNote && state.creditNote.origInvDate ? ' (' + escapeHtml(fmtDate(state.creditNote.origInvDate)) + ')' : ''}</div>
+              <div><span class="font-bold">Reason:</span> ${escapeHtml((state.creditNote && state.creditNote.reason) || 'Sales Return')}</div>
+            </div>
+          ` : ''}
+
+          <!-- Billing & Shipping Grid -->
+          <div class="mt-3 grid grid-cols-1 gap-2.5 border-b border-slate-200 pb-3 sm:grid-cols-3">
+            <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
+              <div class="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Bill To</div>
+              <div class="mt-1 text-[12px] font-bold leading-snug text-slate-900">${escapeHtml(state.buyer.name || 'Customer Name')}</div>
+              ${state.buyer.address ? `<div class="mt-0.5 whitespace-pre-line text-[10.5px] text-slate-600">${escapeHtml(state.buyer.address)}</div>` : ''}
+              <div class="mt-1 space-y-0.5 text-[10.5px] text-slate-700">
+                ${state.buyer.gstin ? `<div><span class="font-semibold">GSTIN:</span> ${escapeHtml(state.buyer.gstin.toUpperCase())}</div>` : ''}
+                <div><span class="font-semibold">State:</span> ${escapeHtml(buyerSt.name)} (${escapeHtml(buyerSt.code)})</div>
+                ${state.buyer.phone || state.buyer.email ? `<div>${state.buyer.phone ? `Ph: ${escapeHtml(state.buyer.phone)}` : ''}${state.buyer.phone && state.buyer.email ? ' • ' : ''}${state.buyer.email ? escapeHtml(state.buyer.email) : ''}</div>` : ''}
+              </div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
+              <div class="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Ship To</div>
+              ${shipSame ? `
+                <div class="mt-1 text-[12px] font-bold leading-snug text-slate-900">${escapeHtml(state.buyer.name || 'Customer Name')}</div>
+                ${state.buyer.address ? `<div class="mt-0.5 whitespace-pre-line text-[10.5px] text-slate-600">${escapeHtml(state.buyer.address)}</div>` : ''}
+                <div class="mt-1 space-y-0.5 text-[10.5px] text-slate-700">
+                  ${state.buyer.gstin ? `<div><span class="font-semibold">GSTIN:</span> ${escapeHtml(state.buyer.gstin.toUpperCase())}</div>` : ''}
+                  <div><span class="font-semibold">State:</span> ${escapeHtml(buyerSt.name)} (${escapeHtml(buyerSt.code)})</div>
+                  ${state.buyer.phone ? `<div>Ph: ${escapeHtml(state.buyer.phone)}</div>` : ''}
+                </div>
+              ` : `
+                <div class="mt-1 text-[12px] font-bold leading-snug text-slate-900">${escapeHtml(shipData.name || state.buyer.name || 'Recipient Name')}</div>
+                ${shipData.address ? `<div class="mt-0.5 whitespace-pre-line text-[10.5px] text-slate-600">${escapeHtml(shipData.address)}</div>` : ''}
+                <div class="mt-1 space-y-0.5 text-[10.5px] text-slate-700">
+                  ${shipData.gstin ? `<div><span class="font-semibold">GSTIN:</span> ${escapeHtml(shipData.gstin.toUpperCase())}</div>` : ''}
+                  <div><span class="font-semibold">State:</span> ${escapeHtml(shipSt.name)} (${escapeHtml(shipSt.code)})</div>
+                  ${(shipData.phone || state.buyer.phone) ? `<div>Ph: ${escapeHtml(shipData.phone || state.buyer.phone)}</div>` : ''}
+                </div>
+              `}
+            </div>
+            <div class="flex flex-col justify-between rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
+              <div>
+                <div class="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Place of Supply</div>
+                <div class="mt-1 text-[12px] font-bold leading-snug text-slate-900">${escapeHtml(posSt.name)} (${escapeHtml(posSt.code)})</div>
+                <div class="mt-0.5 text-[10.5px] text-slate-600">
+                  Tax Regime: <span class="font-semibold text-slate-800">${isBillOfSupply ? 'Exempt / Composition' : (calc.isIntra ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)')}</span>
+                </div>
+              </div>
+              <div class="mt-2 border-t border-slate-200 pt-1.5 text-[10.5px] font-semibold text-slate-600">
+                ${escapeHtml(state.invoiceCopy || 'Original for Recipient')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Items Table -->
+          <div class="mt-3 overflow-x-auto">
+            <table class="w-full border-collapse text-[11px]">
+              <thead>
+                <tr class="print-exact text-white" style="background: ${accent}; color: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+                  <th class="px-2 py-2 text-center font-semibold">#</th>
+                  <th class="px-2 py-2 text-left font-semibold">Item &amp; Description</th>
+                  <th class="px-2 py-2 text-center font-semibold">HSN/SAC</th>
+                  <th class="px-2 py-2 text-right font-semibold">Qty</th>
+                  <th class="px-2 py-2 text-right font-semibold">Rate</th>
+                  <th class="px-2 py-2 text-right font-semibold">Disc.</th>
+                  <th class="px-2 py-2 text-right font-semibold">Taxable</th>
+                  ${!isBillOfSupply ? `<th class="px-2 py-2 text-right font-semibold">${calc.isIntra ? 'CGST+SGST' : 'IGST'}</th>` : ''}
+                  <th class="px-2 py-2 text-right font-semibold">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemRows || `<tr><td colspan="${isBillOfSupply ? 8 : 9}" class="py-4 text-center text-slate-400">No items added</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Totals & Words -->
+          <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-12">
+            <div class="sm:col-span-7">
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Amount in Words</div>
+                <div class="mt-0.5 text-[11.5px] font-semibold text-slate-900">${escapeHtml(calc.amountInWords)}</div>
+              </div>
+
+              ${(state.bank.bankName || state.bank.accountNo || state.bank.ifscCode || state.bank.upiId) ? `
+                <div class="mt-3 rounded-lg border border-slate-200 p-2.5 text-[11px]">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Bank / Payment Details</div>
+                      <div class="mt-1 grid grid-cols-1 gap-0.5">
+                        ${state.bank.bankName ? `<div><span class="font-semibold">Bank:</span> ${escapeHtml(state.bank.bankName)}</div>` : ''}
+                        ${state.bank.accountNo ? `<div><span class="font-semibold">A/C No.:</span> ${escapeHtml(state.bank.accountNo)}</div>` : ''}
+                        ${state.bank.ifscCode ? `<div><span class="font-semibold">IFSC:</span> ${escapeHtml(state.bank.ifscCode.toUpperCase())}</div>` : ''}
+                        ${upiLink ? `
+                          <div>
+                            <span class="font-semibold">UPI:</span>
+                            <a href="${escapeHtml(upiLink)}" class="font-semibold text-blue-700 underline decoration-blue-400 underline-offset-2">${escapeHtml(upiClean)}</a>
+                          </div>
+                          <div class="mt-1.5">
+                            <a href="${escapeHtml(upiLink)}" class="print-exact inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold text-white" style="background: ${accent}; color: #ffffff; text-decoration: none; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+                              Pay ${fmtINR(calc.grandTotal)} via UPI ↗
+                            </a>
+                          </div>
+                        ` : ''}
+                      </div>
+                    </div>
+                    ${upiQrDataUrl ? `
+                      <div id="invoiceUpiQrWrap" class="shrink-0 text-center">
+                        <div id="invoiceUpiQr" class="inline-block rounded border border-slate-300 bg-white p-1">
+                          <img src="${upiQrDataUrl}" alt="UPI QR Code" width="96" height="96" style="width:96px;height:96px;display:block;" />
+                        </div>
+                        <div class="mt-0.5 text-[8.5px] font-bold uppercase tracking-wide text-slate-600">Scan to Pay</div>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="sm:col-span-5">
+              <table class="w-full text-[11.5px]">
+                <tbody>
+                  <tr class="border-b border-slate-100">
+                    <td class="py-1 text-slate-600">Taxable Value</td>
+                    <td class="py-1 text-right font-medium">${fmtINR(calc.subtotalTaxable)}</td>
+                  </tr>
+                  ${calc.totalDiscount > 0 ? `
+                    <tr class="border-b border-slate-100">
+                      <td class="py-1 text-slate-600">Total Discount</td>
+                      <td class="py-1 text-right text-emerald-700">- ${fmtINR(calc.totalDiscount)}</td>
+                    </tr>
+                  ` : ''}
+                  ${calc.shippingTaxable > 0 ? `
+                    <tr class="border-b border-slate-100">
+                      <td class="py-1 text-slate-600">Incl. Shipping / Freight</td>
+                      <td class="py-1 text-right font-medium">${fmtINR(calc.shippingTaxable)}</td>
+                    </tr>
+                  ` : ''}
+                  ${!isBillOfSupply ? (
+                    calc.isIntra
+                      ? `<tr class="border-b border-slate-100">
+                          <td class="py-1 text-slate-600">CGST</td>
+                          <td class="py-1 text-right font-medium">${fmtINR(calc.totalCgst)}</td>
+                        </tr>
+                        <tr class="border-b border-slate-100">
+                          <td class="py-1 text-slate-600">SGST</td>
+                          <td class="py-1 text-right font-medium">${fmtINR(calc.totalSgst)}</td>
+                        </tr>`
+                      : `<tr class="border-b border-slate-100">
+                          <td class="py-1 text-slate-600">IGST</td>
+                          <td class="py-1 text-right font-medium">${fmtINR(calc.totalIgst)}</td>
+                        </tr>`
+                  ) : ''}
+                  ${Math.abs(calc.roundOffAmt) > 0.001 ? `
+                    <tr class="border-b border-slate-100">
+                      <td class="py-1 text-slate-600">Round Off</td>
+                      <td class="py-1 text-right font-medium">${calc.roundOffAmt >= 0 ? '+' : ''}${fmtINR(calc.roundOffAmt)}</td>
+                    </tr>
+                  ` : ''}
+                  <tr class="print-exact text-sm font-extrabold">
+                    <td class="print-exact rounded-l-md px-2.5 py-2.5 font-extrabold" style="background: ${accent}; color: #ffffff; border-top: 2px solid ${accent}; border-bottom: 2px solid ${accent}; -webkit-print-color-adjust: exact; print-color-adjust: exact;">Grand Total</td>
+                    <td class="print-exact rounded-r-md px-2.5 py-2.5 text-right font-extrabold" style="background: ${accent}; color: #ffffff; border-top: 2px solid ${accent}; border-bottom: 2px solid ${accent}; -webkit-print-color-adjust: exact; print-color-adjust: exact;">${fmtINR(calc.grandTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- HSN/SAC Summary Table -->
+          ${!isBillOfSupply && calc.hsnSummary.length > 0 ? `
+            <div class="mt-4 overflow-x-auto">
+              <div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">HSN / SAC Tax Summary</div>
+              <table class="w-full border-collapse border border-slate-200 text-[10.5px]">
+                <thead class="bg-slate-100 text-slate-700">
+                  <tr>
+                    <th class="border border-slate-200 px-2 py-1 text-left">HSN/SAC</th>
+                    <th class="border border-slate-200 px-2 py-1 text-right">Taxable Value</th>
+                    ${calc.isIntra
+                      ? `<th class="border border-slate-200 px-2 py-1 text-center">CGST %</th>
+                         <th class="border border-slate-200 px-2 py-1 text-right">CGST Amt</th>
+                         <th class="border border-slate-200 px-2 py-1 text-center">SGST %</th>
+                         <th class="border border-slate-200 px-2 py-1 text-right">SGST Amt</th>`
+                      : `<th class="border border-slate-200 px-2 py-1 text-center">IGST %</th>
+                         <th class="border border-slate-200 px-2 py-1 text-right">IGST Amt</th>`
+                    }
+                    <th class="border border-slate-200 px-2 py-1 text-right">Total Tax</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${hsnRows}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+
+          <!-- Footer: Terms & Signature -->
+          <div class="mt-5 grid grid-cols-1 gap-4 border-t border-slate-200 pt-3 sm:grid-cols-12">
+            <div class="sm:col-span-8">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Terms &amp; Conditions</div>
+              <div class="mt-1 whitespace-pre-line text-[10.5px] leading-relaxed text-slate-600">${escapeHtml(state.notes || '')}</div>
+            </div>
+            <div class="flex flex-col items-start justify-end sm:col-span-4 sm:items-end">
+              <div class="text-[11px] font-semibold text-slate-800">For ${escapeHtml(state.seller.name || 'Business')}</div>
+              <div class="mt-10 w-40 border-t border-slate-400 pt-1 text-center text-[10.5px] text-slate-600">
+                ${escapeHtml(state.signatoryLabel || 'Authorized Signatory')}
+              </div>
+            </div>
+          </div>
+        `;
+
+
+      }
+
+      function clientKeyFor(buyer) {
+        if (!buyer) return '';
+        const gst = (buyer.gstin || '').trim().toUpperCase();
+        if (gst) return 'gst:' + gst;
+        const name = (buyer.name || '').trim().toLowerCase();
+        return name ? 'name:' + name : '';
+      }
+
+      function syncClientsFromInvoices() {
+        let changed = false;
+        for (const inv of savedInvoices) {
+          if (!inv.buyer || !(inv.buyer.name || '').trim()) continue;
+          const key = clientKeyFor(inv.buyer);
+          if (!key) continue;
+          if (!savedClients.some((c) => clientKeyFor(c) === key)) {
+            savedClients.push({
+              id: 'cli_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+              name: (inv.buyer.name || '').trim(),
+              gstin: (inv.buyer.gstin || '').trim().toUpperCase(),
+              stateCode: inv.buyer.stateCode || '07',
+              address: inv.buyer.address || '',
+              phone: inv.buyer.phone || '',
+              email: inv.buyer.email || ''
+            });
+            changed = true;
+          }
+        }
+        if (changed) saveStorage(STORAGE_KEY_CLIENTS, savedClients);
+      }
+
+      function upsertClientFromBuyer(buyer, showMsg) {
+        if (!buyer || !(buyer.name || '').trim()) {
+          if (showMsg) showToast('Enter customer name first');
+          return false;
+        }
+        const key = clientKeyFor(buyer);
+        const payload = {
+          name: (buyer.name || '').trim(),
+          gstin: (buyer.gstin || '').trim().toUpperCase(),
+          stateCode: buyer.stateCode || '07',
+          address: buyer.address || '',
+          phone: buyer.phone || '',
+          email: buyer.email || ''
+        };
+        const idx = savedClients.findIndex((c) => clientKeyFor(c) === key);
+        let syncedCli;
+        if (idx >= 0) {
+          savedClients[idx] = { ...savedClients[idx], ...payload };
+          syncedCli = savedClients[idx];
+        } else {
+          syncedCli = { id: 'cli_' + Date.now() + '_' + Math.floor(Math.random() * 1000), ...payload };
+          savedClients.unshift(syncedCli);
+        }
+        saveStorage(STORAGE_KEY_CLIENTS, savedClients);
+        cloudSaveClient(syncedCli);
+        renderQuickClientDropdown();
+        updateHistoryBadge();
+        if (showMsg) showToast(`Saved client: ${payload.name}`);
+        return true;
+      }
+
+      function renderQuickClientDropdown() {
+        const row = document.getElementById('quickClientRow');
+        const sel = document.getElementById('savedClientSelect');
+        if (!row || !sel) return;
+        if (savedClients.length === 0) {
+          row.classList.add('hidden');
+          sel.innerHTML = '';
+          return;
+        }
+        row.classList.remove('hidden');
+        sel.innerHTML = `<option value="">-- Select a saved client --</option>` + savedClients.map((c) =>
+          `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}${c.gstin ? ' (' + escapeHtml(c.gstin) + ')' : ''}</option>`
+        ).join('');
+      }
+
+      function getFilteredInvoices() {
+        const q = (histSearchQuery || '').trim().toLowerCase();
+        return savedInvoices.filter((inv) => {
+          if (histClientFilterVal) {
+            if (clientKeyFor(inv.buyer) !== histClientFilterVal) return false;
+          }
+          if (q) {
+            const hay = [
+              inv.invoiceNo,
+              inv.orderRef,
+              inv.docTitle,
+              inv.buyer && inv.buyer.name,
+              inv.buyer && inv.buyer.gstin,
+              inv.buyer && inv.buyer.phone
+            ].filter(Boolean).join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function populateSavedInvoicesDatalist() {
+        const dl = document.getElementById('savedTaxInvoicesList');
+        if (!dl) return;
+        const taxInvs = savedInvoices.filter((x) => (x.docTitle || 'TAX INVOICE') === 'TAX INVOICE');
+        const list = taxInvs.length ? taxInvs : savedInvoices;
+        dl.innerHTML = list.map((inv) =>
+          `<option value="${escapeHtml(inv.invoiceNo || '')}">${escapeHtml((inv.buyer && inv.buyer.name) || '')} — ${escapeHtml(fmtINR(inv.grandTotal || 0))}</option>`
+        ).join('');
+      }
+
+      function fetchOriginalInvoiceForCN(rawNo, showNotFound) {
+        const query = (rawNo || '').trim().toLowerCase();
+        if (!query) {
+          if (showNotFound) showToast('Enter an Original Invoice No. first');
+          return false;
+        }
+        const match = savedInvoices.find(
+          (inv) => (inv.invoiceNo || '').trim().toLowerCase() === query && (inv.docTitle || 'TAX INVOICE') === 'TAX INVOICE'
+        ) || savedInvoices.find(
+          (inv) => (inv.invoiceNo || '').trim().toLowerCase() === query
+        );
+        if (!match) {
+          if (showNotFound) showToast('Invoice not found in saved History');
+          return false;
+        }
+        const copy = JSON.parse(JSON.stringify(match));
+        state.creditNote = {
+          origInvNo: copy.invoiceNo || rawNo,
+          origInvDate: copy.invoiceDate || '',
+          reason: (state.creditNote && state.creditNote.reason) || 'Sales Return'
+        };
+        state.buyer = copy.buyer || state.buyer;
+        state.shipTo = copy.shipTo || { sameAsBill: true, name: '', gstin: '', stateCode: (copy.buyer && copy.buyer.stateCode) || '07', address: '', phone: '' };
+        state.placeOfSupply = copy.placeOfSupply || state.placeOfSupply;
+        state.reverseCharge = copy.reverseCharge || 'No';
+        state.taxInclusive = Boolean(copy.taxInclusive);
+        state.roundOff = copy.roundOff !== false;
+        state.shippingCharge = Number(copy.shippingCharge) || 0;
+        state.shippingGst = Number(copy.shippingGst) || 18;
+        state.items = Array.isArray(copy.items)
+          ? copy.items.map((it, idx) => ({ ...it, id: 'item_cn_' + Date.now() + '_' + idx }))
+          : state.items;
+        syncInputsFromState();
+        showToast(`Fetched data from ${copy.invoiceNo}`);
+        return true;
+      }
+
+      function updateHistoryBadge() {
+        syncClientsFromInvoices();
+        const badge = document.getElementById('historyCount');
+        if (badge) badge.textContent = String(savedInvoices.length);
+        const tInv = document.getElementById('tabInvoicesCount');
+        if (tInv) tInv.textContent = String(savedInvoices.length);
+        const tCli = document.getElementById('tabClientsCount');
+        if (tCli) tCli.textContent = String(savedClients.length);
+        populateSavedInvoicesDatalist();
+      }
+
+      function populateHistClientFilter() {
+        const sel = document.getElementById('histClientFilter');
+        if (!sel) return;
+        const seen = new Map();
+        for (const inv of savedInvoices) {
+          const k = clientKeyFor(inv.buyer);
+          if (!k || seen.has(k)) continue;
+          seen.set(k, (inv.buyer.name || 'Customer') + (inv.buyer.gstin ? ` (${inv.buyer.gstin})` : ''));
+        }
+        const current = histClientFilterVal;
+        let opts = `<option value="">All Clients (${savedInvoices.length} bills)</option>`;
+        for (const [k, label] of seen.entries()) {
+          const cnt = savedInvoices.filter((x) => clientKeyFor(x.buyer) === k).length;
+          opts += `<option value="${escapeHtml(k)}" ${current === k ? 'selected' : ''}>${escapeHtml(label)} — ${cnt}</option>`;
+        }
+        sel.innerHTML = opts;
+      }
+
+      function renderHistoryModal() {
+        syncClientsFromInvoices();
+        updateHistoryBadge();
+        populateHistClientFilter();
+
+        const tabInv = document.getElementById('histTabInvoices');
+        const tabCli = document.getElementById('histTabClients');
+        const filterBar = document.getElementById('histFilterBar');
+        const invList = document.getElementById('historyList');
+        const cliList = document.getElementById('clientsList');
+
+        if (activeHistTab === 'clients') {
+          tabInv.className = 'tab-inactive rounded-lg px-3 py-1.5 text-xs font-semibold transition';
+          tabCli.className = 'tab-active rounded-lg px-3 py-1.5 text-xs font-semibold transition';
+          filterBar.classList.add('hidden');
+          invList.classList.add('hidden');
+          cliList.classList.remove('hidden');
+
+          if (savedClients.length === 0) {
+            cliList.innerHTML = `<div class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No saved clients yet. Save an invoice or click <strong>Save client</strong> in Bill To.</div>`;
+            return;
+          }
+          cliList.innerHTML = savedClients.map((c) => {
+            const key = clientKeyFor(c);
+            const bills = savedInvoices.filter((x) => clientKeyFor(x.buyer) === key);
+            const totalBilled = bills.reduce((sum, x) => sum + (Number(x.grandTotal) || 0), 0);
+            const st = getStateObj(c.stateCode);
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <div>
+                  <div class="text-sm font-bold text-slate-900">${escapeHtml(c.name)} ${c.gstin ? `<span class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">${escapeHtml(c.gstin)}</span>` : ''}</div>
+                  <div class="text-xs text-slate-600">${escapeHtml(st.name)} (${escapeHtml(st.code)})${c.phone ? ' • ' + escapeHtml(c.phone) : ''} • <strong>${bills.length}</strong> bill${bills.length === 1 ? '' : 's'} • Total: <strong>${fmtINR(totalBilled)}</strong></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-cli-action="use" data-cli-id="${escapeHtml(c.id)}" class="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800">Use</button>
+                  <button type="button" data-cli-action="bills" data-cli-key="${escapeHtml(key)}" class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100">View Bills</button>
+                  <button type="button" data-cli-action="delete" data-cli-id="${escapeHtml(c.id)}" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100">Delete</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+          return;
+        }
+
+        tabInv.className = 'tab-active rounded-lg px-3 py-1.5 text-xs font-semibold transition';
+        tabCli.className = 'tab-inactive rounded-lg px-3 py-1.5 text-xs font-semibold transition';
+        filterBar.classList.remove('hidden');
+        invList.classList.remove('hidden');
+        cliList.classList.add('hidden');
+
+        const filtered = getFilteredInvoices();
+        const sumTaxable = filtered.reduce((s, x) => s + (Number(x.taxableValue) || 0), 0);
+        const sumGst = filtered.reduce((s, x) => s + (Number(x.totalTax) || 0), 0);
+        const sumGrand = filtered.reduce((s, x) => s + (Number(x.grandTotal) || 0), 0);
+        const strip = document.getElementById('histSummaryStrip');
+        if (strip) {
+          strip.innerHTML = `
+            <div><div class="text-[10px] font-semibold uppercase text-slate-500">Bills</div><div class="font-bold text-slate-900">${filtered.length}</div></div>
+            <div><div class="text-[10px] font-semibold uppercase text-slate-500">Taxable</div><div class="font-bold text-slate-900">${fmtINR(sumTaxable)}</div></div>
+            <div><div class="text-[10px] font-semibold uppercase text-slate-500">Total GST</div><div class="font-bold text-slate-900">${fmtINR(sumGst)}</div></div>
+            <div><div class="text-[10px] font-semibold uppercase text-slate-500">Grand Total</div><div class="font-extrabold text-emerald-700">${fmtINR(sumGrand)}</div></div>
+          `;
+        }
+
+        if (filtered.length === 0) {
+          invList.innerHTML = `<div class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">${savedInvoices.length === 0 ? 'No saved invoices yet. Click <strong>Save</strong> to store your first invoice.' : 'No invoices match this search / client filter.'}</div>`;
+          return;
+        }
+        invList.innerHTML = filtered.map((inv) => `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <div>
+              <div class="text-sm font-bold text-slate-900">${escapeHtml(inv.invoiceNo)} <span class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">${escapeHtml(inv.docTitle)}</span></div>
+              <div class="text-xs text-slate-600">${escapeHtml((inv.buyer && inv.buyer.name) || 'Customer')}${inv.buyer && inv.buyer.gstin ? ' • ' + escapeHtml(inv.buyer.gstin) : ''} • ${escapeHtml(fmtDate(inv.invoiceDate))} • <span class="font-bold text-slate-900">${fmtINR(inv.grandTotal || 0)}</span></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-hist-action="load" data-hist-id="${escapeHtml(inv.id)}" class="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800">Load</button>
+              <button type="button" data-hist-action="duplicate" data-hist-id="${escapeHtml(inv.id)}" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Duplicate</button>
+              <button type="button" data-hist-action="delete" data-hist-id="${escapeHtml(inv.id)}" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100">Delete</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function saveCurrentInvoice() {
+        const calc = calculateInvoice();
+        const snapshot = JSON.parse(JSON.stringify(state));
+        snapshot.grandTotal = calc.grandTotal;
+        snapshot.totalTax = calc.totalTax;
+        snapshot.taxableValue = calc.subtotalTaxable;
+        snapshot.savedAt = new Date().toISOString();
+
+        const existingIdx = savedInvoices.findIndex((x) => x.id === snapshot.id);
+        if (existingIdx >= 0) {
+          savedInvoices[existingIdx] = snapshot;
+        } else {
+          savedInvoices.unshift(snapshot);
+        }
+        saveStorage(STORAGE_KEY_HISTORY, savedInvoices);
+        cloudSaveInvoice(snapshot);
+        upsertClientFromBuyer(state.buyer, false);
+        updateHistoryBadge();
+        showToast(`Saved ${snapshot.invoiceNo}`);
+      }
+
+      function exportHistoryCsv() {
+        const list = getFilteredInvoices();
+        if (list.length === 0) {
+          showToast('No saved invoices to export');
+          return;
+        }
+        const headers = ['Invoice No', 'Date', 'Type', 'Customer Name', 'Customer GSTIN', 'Place of Supply', 'Taxable Value', 'Total GST', 'Grand Total'];
+        const rows = list.map((inv) => [
+          inv.invoiceNo,
+          inv.invoiceDate,
+          inv.docTitle,
+          (inv.buyer && inv.buyer.name) || '',
+          (inv.buyer && inv.buyer.gstin) || '',
+          getStateObj(inv.placeOfSupply).name,
+          (Number(inv.taxableValue) || 0).toFixed(2),
+          (Number(inv.totalTax) || 0).toFixed(2),
+          (Number(inv.grandTotal) || 0).toFixed(2)
+        ]);
+        const csv = [headers, ...rows]
+          .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gst_invoices_${todayStr()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Exported ${list.length} invoice(s) to CSV`);
+      }
+
+      async function exportFullBackupJson(preferShare) {
+        const backup = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          sellerDefault: loadStorage(STORAGE_KEY_SELLER, null),
+          clients: savedClients,
+          invoices: savedInvoices
+        };
+        const filename = `RN_Enterprises_GST_Backup_${todayStr()}.json`;
+        const jsonText = JSON.stringify(backup, null, 2);
+        const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' });
+
+        if (preferShare && navigator.share && navigator.canShare) {
+          try {
+            const file = new File([blob], filename, { type: 'application/json' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: 'GST Invoice Backup',
+                text: `GST Backup (${savedInvoices.length} bills, ${savedClients.length} clients)`,
+                files: [file]
+              });
+              showToast('Backup ready to share / save');
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Backup file downloaded');
+      }
+
+      function handleRestoreJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            let addedInv = 0;
+            if (Array.isArray(parsed.invoices)) {
+              const existingIds = new Set(savedInvoices.map((x) => x.id));
+              for (const inv of parsed.invoices) {
+                if (inv && inv.id && !existingIds.has(inv.id)) {
+                  savedInvoices.push(inv);
+                  existingIds.add(inv.id);
+                  addedInv++;
+                }
+              }
+              saveStorage(STORAGE_KEY_HISTORY, savedInvoices);
+            }
+            if (Array.isArray(parsed.clients)) {
+              const existingKeys = new Set(savedClients.map((c) => clientKeyFor(c)));
+              for (const c of parsed.clients) {
+                const k = clientKeyFor(c);
+                if (k && !existingKeys.has(k)) {
+                  savedClients.push(c);
+                  existingKeys.add(k);
+                }
+              }
+              saveStorage(STORAGE_KEY_CLIENTS, savedClients);
+            }
+            if (parsed.sellerDefault && typeof parsed.sellerDefault === 'object') {
+              saveStorage(STORAGE_KEY_SELLER, parsed.sellerDefault);
+            }
+            renderQuickClientDropdown();
+            updateHistoryBadge();
+            renderHistoryModal();
+            if (cloudState.user) pushLocalDataToCloud(false);
+            showToast(`Restored ${addedInv} new invoice(s)`);
+          } catch (e) {
+            showToast('Invalid backup JSON file');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function getInvoiceFilename(ext) {
+        const rawBuyer = ((state.buyer && state.buyer.name) || '').trim();
+        const firstWord = rawBuyer ? rawBuyer.split(/\s+/)[0].replace(/[^a-zA-Z0-9]+/g, '').toUpperCase() : 'RN';
+        const meta = getDocMeta(state.docTitle);
+        const rawNo = (state.invoiceNo || '').trim();
+        const numMatch = rawNo.match(/(\d+)\s*$/);
+        const shortNo = numMatch ? `${meta.prefix}-${numMatch[1]}` : (rawNo.replace(/[^a-zA-Z0-9-]+/g, '') || meta.prefix);
+        return `${firstWord || 'RN'}_${shortNo}.${ext}`;
+      }
+
+      function downloadStandaloneHtml() {
+        const previewEl = document.getElementById('invoicePreview');
+        if (!previewEl) return;
+        const standalone = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(getInvoiceFilename('pdf').replace(/\.pdf$/i, ''))}</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"><\/script>
+  <style>
+    body { background: #f8fafc; font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; }
+    .sheet { max-width: 820px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .bar { max-width: 820px; margin: 0 auto 12px; display: flex; justify-content: flex-end; gap: 8px; }
+    .btn { background: #0f172a; color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; }
+    @media print {
+      @page { size: A4 portrait; margin: 8mm; }
+      *, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+      body { background: #fff; padding: 0; }
+      .bar { display: none !important; }
+      .sheet { box-shadow: none; padding: 0; border-radius: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>
+  <div class="sheet">${previewEl.innerHTML}</div>
+</body>
+</html>`;
+        const blob = new Blob([standalone], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = getInvoiceFilename('html');
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Invoice HTML downloaded');
+      }
+
+      function bindEvents() {
+        // Simple field bindings
+        const bind = (id, setter) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          const evt = el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'date' ? 'change' : 'input';
+          el.addEventListener(evt, () => {
+            setter(el.type === 'checkbox' ? el.checked : el.value);
+            renderPreview();
+          });
+        };
+
+        document.getElementById('docTitle').addEventListener('change', (e) => {
+          const newType = e.target.value;
+          const oldType = state.docTitle;
+          state.docTitle = newType;
+          const meta = getDocMeta(newType);
+          const curNo = (state.invoiceNo || '').trim();
+          const d = new Date();
+          const fyStart = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+          const fy = `${fyStart}-${String(fyStart + 1).slice(-2)}`;
+          const numMatch = curNo.match(/(\d+)\s*$/);
+
+          if (newType === 'PROFORMA INVOICE') {
+            state.invoiceNo = numMatch ? `PI-${numMatch[1]}` : nextInvoiceNumber(newType);
+          } else if (curNo && /^(INV|PI|BOS|DC|CN)[\/-]/i.test(curNo) && !curNo.includes('/')) {
+            // Switching FROM PI-120 (short format) TO Tax Invoice / DC / CN / BOS
+            state.invoiceNo = numMatch ? `${meta.prefix}/${fy}/${numMatch[1]}` : nextInvoiceNumber(newType);
+          } else if (/^(INV|PI|BOS|DC|CN)\//i.test(curNo)) {
+            state.invoiceNo = curNo.replace(/^(INV|PI|BOS|DC|CN)\//i, meta.prefix + '/');
+          } else if (/^(INV|PI|BOS|DC|CN)-/i.test(curNo)) {
+            state.invoiceNo = curNo.replace(/^(INV|PI|BOS|DC|CN)-/i, meta.prefix + '-');
+          } else if (numMatch && /^\d+$/.test(curNo)) {
+            state.invoiceNo = `${meta.prefix}/${fy}/${numMatch[1]}`;
+          } else if (!curNo || oldType !== newType) {
+            state.invoiceNo = nextInvoiceNumber(newType);
+          }
+          const noEl = document.getElementById('invoiceNo');
+          if (noEl) noEl.value = state.invoiceNo;
+          const lblEl = document.getElementById('invoiceNoLabel');
+          if (lblEl) lblEl.textContent = meta.label;
+          renderPreview();
+        });
+        bind('invoiceNo', (v) => { state.invoiceNo = v; });
+        bind('challanPurpose', (v) => {
+          if (!state.challan) state.challan = { purpose: '', transportMode: 'Road / Local Delivery', vehicleNo: '', expectedReturn: '' };
+          state.challan.purpose = v;
+        });
+        bind('challanTransport', (v) => {
+          if (!state.challan) state.challan = { purpose: '', transportMode: 'Road / Local Delivery', vehicleNo: '', expectedReturn: '' };
+          state.challan.transportMode = v;
+        });
+        bind('challanVehicle', (v) => {
+          if (!state.challan) state.challan = { purpose: '', transportMode: 'Road / Local Delivery', vehicleNo: '', expectedReturn: '' };
+          state.challan.vehicleNo = v.toUpperCase();
+        });
+        bind('challanReturnDate', (v) => {
+          if (!state.challan) state.challan = { purpose: '', transportMode: 'Road / Local Delivery', vehicleNo: '', expectedReturn: '' };
+          state.challan.expectedReturn = v;
+        });
+        document.getElementById('cnOrigInvNo').addEventListener('input', (e) => {
+          if (!state.creditNote) state.creditNote = { origInvNo: '', origInvDate: '', reason: 'Sales Return' };
+          const v = e.target.value;
+          state.creditNote.origInvNo = v;
+          if (v.trim().length >= 3) {
+            const exists = savedInvoices.some((inv) => (inv.invoiceNo || '').trim().toLowerCase() === v.trim().toLowerCase());
+            if (exists) {
+              fetchOriginalInvoiceForCN(v, false);
+              return;
+            }
+          }
+          renderPreview();
+        });
+        document.getElementById('btnFetchOrigInv').addEventListener('click', () => {
+          const val = document.getElementById('cnOrigInvNo').value;
+          fetchOriginalInvoiceForCN(val, true);
+        });
+        bind('cnOrigInvDate', (v) => {
+          if (!state.creditNote) state.creditNote = { origInvNo: '', origInvDate: '', reason: 'Sales Return' };
+          state.creditNote.origInvDate = v;
+        });
+        bind('cnReason', (v) => {
+          if (!state.creditNote) state.creditNote = { origInvNo: '', origInvDate: '', reason: 'Sales Return' };
+          state.creditNote.reason = v;
+        });
+        bind('invoiceDate', (v) => { state.invoiceDate = v; });
+        bind('dueDate', (v) => { state.dueDate = v; });
+        bind('orderRef', (v) => { state.orderRef = v; });
+        bind('reverseCharge', (v) => { state.reverseCharge = v; });
+        bind('invoiceCopy', (v) => { state.invoiceCopy = v; });
+        bind('placeOfSupply', (v) => { state.placeOfSupply = v; });
+        bind('shippingCharge', (v) => { state.shippingCharge = Number(v) || 0; });
+        bind('shippingGst', (v) => { state.shippingGst = Number(v) || 0; });
+        bind('roundOffToggle', (v) => { state.roundOff = v; });
+
+        document.getElementById('taxInclusiveToggle').addEventListener('change', (e) => {
+          state.taxInclusive = e.target.checked;
+          renderItemsEditor();
+          renderPreview();
+        });
+
+        bind('sellerName', (v) => { state.seller.name = v; });
+        bind('sellerGstin', (v) => {
+          state.seller.gstin = v.toUpperCase();
+          validateGstinHint();
+        });
+        bind('sellerState', (v) => { state.seller.stateCode = v; });
+        bind('sellerAddress', (v) => { state.seller.address = v; });
+        bind('sellerPhone', (v) => { state.seller.phone = v; });
+        bind('sellerEmail', (v) => { state.seller.email = v; });
+
+        document.getElementById('buyerName').addEventListener('input', (e) => {
+          const prevName = state.buyer.name || '';
+          const v = e.target.value;
+          state.buyer.name = v;
+          if (!state.shipTo) state.shipTo = { sameAsBill: true, name: '', gstin: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          if (state.shipTo.sameAsBill !== false || !(state.shipTo.name || '').trim() || state.shipTo.name === prevName) {
+            state.shipTo.name = v;
+            const snEl = document.getElementById('shipName');
+            if (snEl) snEl.value = v;
+          }
+          renderPreview();
+        });
+        document.getElementById('buyerGstin').addEventListener('input', (e) => {
+          const clean = (e.target.value || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
+          state.buyer.gstin = clean;
+          if (e.target.value !== clean) e.target.value = clean;
+
+          // Auto-detect State & Place of Supply from first 2 digits of GSTIN
+          if (clean.length >= 2) {
+            const stCode = clean.slice(0, 2);
+            const matchedState = INDIAN_STATES.find((s) => s.code === stCode);
+            if (matchedState) {
+              state.buyer.stateCode = matchedState.code;
+              state.placeOfSupply = matchedState.code;
+              const bStEl = document.getElementById('buyerState');
+              const pStEl = document.getElementById('placeOfSupply');
+              if (bStEl) bStEl.value = matchedState.code;
+              if (pStEl) pStEl.value = matchedState.code;
+            }
+          }
+
+          // Auto-fill details if matching client exists in Saved Clients or Saved Invoices
+          if (clean.length === 15) {
+            let match = savedClients.find((c) => (c.gstin || '').trim().toUpperCase() === clean);
+            if (!match) {
+              const invMatch = savedInvoices.find((inv) => inv.buyer && (inv.buyer.gstin || '').trim().toUpperCase() === clean);
+              if (invMatch) match = invMatch.buyer;
+            }
+            if (match && (match.name || '').trim()) {
+              state.buyer.name = match.name || '';
+              state.buyer.address = match.address || '';
+              state.buyer.phone = match.phone || '';
+              state.buyer.email = match.email || '';
+              if (match.stateCode) {
+                state.buyer.stateCode = match.stateCode;
+                state.placeOfSupply = match.stateCode;
+              }
+              document.getElementById('buyerName').value = state.buyer.name;
+              document.getElementById('buyerAddress').value = state.buyer.address;
+              document.getElementById('buyerPhone').value = state.buyer.phone;
+              document.getElementById('buyerEmail').value = state.buyer.email;
+              document.getElementById('buyerState').value = state.buyer.stateCode;
+              document.getElementById('placeOfSupply').value = state.placeOfSupply;
+              showToast(`Auto-filled saved client: ${state.buyer.name}`);
+            }
+          }
+
+          validateBuyerGstinHint();
+          renderPreview();
+        });
+
+        document.getElementById('btnVerifyBuyerGstin').addEventListener('click', () => {
+          const gst = (state.buyer.gstin || '').trim().toUpperCase();
+          if (gst) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(gst).catch(() => {});
+            } else {
+              try {
+                const ta = document.createElement('textarea');
+                ta.value = gst;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+              } catch (err) {}
+            }
+            showToast(`Copied ${gst} — opening GST Portal`);
+          } else {
+            showToast('Opening GST Portal Search');
+          }
+          window.open('https://services.gst.gov.in/services/searchtp', '_blank', 'noopener,noreferrer');
+        });
+        bind('buyerState', (v) => {
+          state.buyer.stateCode = v;
+          state.placeOfSupply = v;
+          document.getElementById('placeOfSupply').value = v;
+        });
+        bind('buyerAddress', (v) => { state.buyer.address = v; });
+        document.getElementById('buyerPhone').addEventListener('input', (e) => {
+          const prevPhone = state.buyer.phone || '';
+          const v = e.target.value;
+          state.buyer.phone = v;
+          if (!state.shipTo) state.shipTo = { sameAsBill: true, name: '', gstin: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          if (state.shipTo.sameAsBill !== false || !(state.shipTo.phone || '').trim() || state.shipTo.phone === prevPhone) {
+            state.shipTo.phone = v;
+            const spEl = document.getElementById('shipPhone');
+            if (spEl) spEl.value = v;
+          }
+          renderPreview();
+        });
+        bind('buyerEmail', (v) => { state.buyer.email = v; });
+
+        document.getElementById('shipSameAsBill').addEventListener('change', (e) => {
+          if (!state.shipTo) state.shipTo = { sameAsBill: true, name: '', gstin: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          state.shipTo.sameAsBill = e.target.checked;
+          if (!e.target.checked) {
+            if (!(state.shipTo.name || '').trim() && (state.buyer.name || '').trim()) {
+              state.shipTo.name = state.buyer.name;
+              const snEl = document.getElementById('shipName');
+              if (snEl) snEl.value = state.shipTo.name;
+            }
+            if (!(state.shipTo.phone || '').trim() && (state.buyer.phone || '').trim()) {
+              state.shipTo.phone = state.buyer.phone;
+              const spEl = document.getElementById('shipPhone');
+              if (spEl) spEl.value = state.shipTo.phone;
+            }
+          }
+          document.getElementById('shipFieldsWrap').classList.toggle('hidden', e.target.checked);
+          renderPreview();
+        });
+        bind('shipName', (v) => {
+          if (!state.shipTo) state.shipTo = { sameAsBill: false, name: '', gstin: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          state.shipTo.name = v;
+        });
+        document.getElementById('shipGstin').addEventListener('input', (e) => {
+          if (!state.shipTo) state.shipTo = { sameAsBill: false, name: '', gstin: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          const clean = (e.target.value || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
+          state.shipTo.gstin = clean;
+          if (e.target.value !== clean) e.target.value = clean;
+          if (clean.length >= 2) {
+            const matchedState = INDIAN_STATES.find((s) => s.code === clean.slice(0, 2));
+            if (matchedState) {
+              state.shipTo.stateCode = matchedState.code;
+              const sEl = document.getElementById('shipState');
+              if (sEl) sEl.value = matchedState.code;
+            }
+          }
+          renderPreview();
+        });
+        bind('shipPhone', (v) => {
+          if (!state.shipTo) state.shipTo = { sameAsBill: false, name: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          state.shipTo.phone = v;
+        });
+        bind('shipState', (v) => {
+          if (!state.shipTo) state.shipTo = { sameAsBill: false, name: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          state.shipTo.stateCode = v;
+        });
+        bind('shipAddress', (v) => {
+          if (!state.shipTo) state.shipTo = { sameAsBill: false, name: '', stateCode: state.buyer.stateCode, address: '', phone: '' };
+          state.shipTo.address = v;
+        });
+
+        function persistDefaultsSilently() {
+          const payload = {
+            ...state.seller,
+            ...state.bank,
+            signatoryLabel: state.signatoryLabel,
+            notes: state.notes
+          };
+          saveStorage(STORAGE_KEY_SELLER, payload);
+          cloudSaveSellerDefaultDebounced(payload);
+        }
+
+        bind('bankName', (v) => { state.bank.bankName = v; persistDefaultsSilently(); });
+        bind('accountNo', (v) => { state.bank.accountNo = v; persistDefaultsSilently(); });
+        bind('ifscCode', (v) => { state.bank.ifscCode = v.toUpperCase(); persistDefaultsSilently(); });
+        bind('upiId', (v) => { state.bank.upiId = v; persistDefaultsSilently(); });
+        bind('signatoryLabel', (v) => { state.signatoryLabel = v; persistDefaultsSilently(); });
+        bind('invoiceNotes', (v) => { state.notes = v; persistDefaultsSilently(); });
+
+        document.getElementById('btnSavePaymentDefault').addEventListener('click', () => {
+          persistDefaultsSilently();
+          showToast('Payment details & terms saved as default');
+        });
+
+        // Items delegation
+        const itemsContainer = document.getElementById('itemsContainer');
+        itemsContainer.addEventListener('input', (e) => {
+          const target = e.target;
+          if (!target.classList.contains('item-input')) return;
+          const id = target.getAttribute('data-id');
+          const field = target.getAttribute('data-field');
+          const item = state.items.find((x) => x.id === id);
+          if (!item) return;
+          if (field === 'qty' || field === 'rate' || field === 'discountPct' || field === 'gstRate') {
+            item[field] = Number(target.value) || 0;
+          } else {
+            item[field] = target.value;
+          }
+          renderPreview();
+        });
+        itemsContainer.addEventListener('change', (e) => {
+          const target = e.target;
+          if (!target.classList.contains('item-input')) return;
+          const id = target.getAttribute('data-id');
+          const field = target.getAttribute('data-field');
+          const item = state.items.find((x) => x.id === id);
+          if (!item) return;
+          if (field === 'gstRate' || field === 'qty' || field === 'rate' || field === 'discountPct') {
+            item[field] = Number(target.value) || 0;
+          } else {
+            item[field] = target.value;
+          }
+          renderPreview();
+        });
+        itemsContainer.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action="remove-item"]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-id');
+          state.items = state.items.filter((x) => x.id !== id);
+          renderItemsEditor();
+          renderPreview();
+        });
+
+        // Add Item
+        document.getElementById('btnAddItem').addEventListener('click', () => {
+          state.items.push({
+            id: 'item_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            name: '',
+            hsn: '',
+            qty: 1,
+            unit: 'PCS',
+            rate: 0,
+            discountPct: 0,
+            gstRate: 18
+          });
+          renderItemsEditor();
+          renderPreview();
+        });
+
+        // Save Seller Default
+        document.getElementById('btnSaveSellerDefault').addEventListener('click', () => {
+          const payload = {
+            ...state.seller,
+            ...state.bank,
+            signatoryLabel: state.signatoryLabel,
+            notes: state.notes
+          };
+          saveStorage(STORAGE_KEY_SELLER, payload);
+          cloudSaveSellerDefaultDebounced(payload);
+          showToast('Seller & bank details saved as default');
+        });
+
+        // Top Bar Buttons
+        document.getElementById('btnNewInvoice').addEventListener('click', () => {
+          const prevSeller = JSON.parse(JSON.stringify(state.seller));
+          const prevBank = JSON.parse(JSON.stringify(state.bank));
+          const prevSignatory = state.signatoryLabel;
+          const prevNotes = state.notes;
+          saveStorage(STORAGE_KEY_SELLER, {
+            ...prevSeller,
+            ...prevBank,
+            signatoryLabel: prevSignatory,
+            notes: prevNotes
+          });
+          state = createInitialState();
+          state.seller = prevSeller;
+          state.bank = prevBank;
+          state.signatoryLabel = prevSignatory;
+          state.notes = prevNotes;
+          state.buyer = { name: '', gstin: '', stateCode: state.seller.stateCode, address: '', phone: '', email: '' };
+          state.shipTo = { sameAsBill: true, name: '', stateCode: state.seller.stateCode, address: '', phone: '' };
+          state.items = [{
+            id: 'item_' + Date.now(),
+            name: '',
+            hsn: '',
+            qty: 1,
+            unit: 'PCS',
+            rate: 0,
+            discountPct: 0,
+            gstRate: 18
+          }];
+          syncInputsFromState();
+          showToast('Started a new invoice');
+        });
+
+        document.getElementById('btnSaveInvoice').addEventListener('click', saveCurrentInvoice);
+        document.getElementById('btnDownloadHtml').addEventListener('click', downloadStandaloneHtml);
+        document.getElementById('btnPrintInvoice').addEventListener('click', () => {
+          const previewPanel = document.getElementById('previewPanel');
+          const wasHidden = previewPanel.classList.contains('hidden');
+          const origTitle = document.title;
+          const shortBase = getInvoiceFilename('pdf').replace(/\.pdf$/i, '');
+          renderPreview();
+          if (wasHidden) previewPanel.classList.remove('hidden');
+          document.title = shortBase;
+          const restoreTitle = () => {
+            document.title = origTitle;
+            window.removeEventListener('afterprint', restoreTitle);
+          };
+          window.addEventListener('afterprint', restoreTitle);
+          try {
+            window.print();
+          } catch (e) {
+            restoreTitle();
+            showToast('Use Download PDF or HTML button instead');
+          }
+          setTimeout(restoreTitle, 3000);
+          if (wasHidden) previewPanel.classList.add('hidden');
+        });
+
+        // History Modal
+        const modal = document.getElementById('historyModal');
+        document.getElementById('btnOpenHistory').addEventListener('click', () => {
+          renderHistoryModal();
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+        document.getElementById('btnCloseHistory').addEventListener('click', () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        });
+        document.getElementById('btnSaveClientOnly').addEventListener('click', () => {
+          upsertClientFromBuyer(state.buyer, true);
+        });
+        document.getElementById('savedClientSelect').addEventListener('change', (e) => {
+          const id = e.target.value;
+          if (!id) return;
+          const cli = savedClients.find((c) => c.id === id);
+          if (!cli) return;
+          state.buyer = {
+            name: cli.name || '',
+            gstin: cli.gstin || '',
+            stateCode: cli.stateCode || '07',
+            address: cli.address || '',
+            phone: cli.phone || '',
+            email: cli.email || ''
+          };
+          state.placeOfSupply = cli.stateCode || '07';
+          syncInputsFromState();
+          showToast(`Loaded client: ${cli.name}`);
+        });
+
+        document.getElementById('histTabInvoices').addEventListener('click', () => {
+          activeHistTab = 'invoices';
+          renderHistoryModal();
+        });
+        document.getElementById('histTabClients').addEventListener('click', () => {
+          activeHistTab = 'clients';
+          renderHistoryModal();
+        });
+        document.getElementById('histSearchInput').addEventListener('input', (e) => {
+          histSearchQuery = e.target.value || '';
+          renderHistoryModal();
+        });
+        document.getElementById('histClientFilter').addEventListener('change', (e) => {
+          histClientFilterVal = e.target.value || '';
+          renderHistoryModal();
+        });
+        document.getElementById('btnBackupJson').addEventListener('click', () => exportFullBackupJson(false));
+        document.getElementById('btnTopBackup').addEventListener('click', () => exportFullBackupJson(true));
+        document.getElementById('topRestoreJsonInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          handleRestoreJsonFile(file);
+          e.target.value = '';
+        });
+        document.getElementById('restoreJsonInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          handleRestoreJsonFile(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('clientsList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-cli-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-cli-action');
+          if (action === 'use') {
+            const id = btn.getAttribute('data-cli-id');
+            const cli = savedClients.find((c) => c.id === id);
+            if (!cli) return;
+            state.buyer = {
+              name: cli.name || '',
+              gstin: cli.gstin || '',
+              stateCode: cli.stateCode || '07',
+              address: cli.address || '',
+              phone: cli.phone || '',
+              email: cli.email || ''
+            };
+            state.placeOfSupply = cli.stateCode || '07';
+            syncInputsFromState();
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            showToast(`Loaded client: ${cli.name}`);
+          } else if (action === 'bills') {
+            const key = btn.getAttribute('data-cli-key') || '';
+            histClientFilterVal = key;
+            activeHistTab = 'invoices';
+            renderHistoryModal();
+          } else if (action === 'delete') {
+            const id = btn.getAttribute('data-cli-id');
+            savedClients = savedClients.filter((c) => c.id !== id);
+            saveStorage(STORAGE_KEY_CLIENTS, savedClients);
+            cloudDeleteClient(id);
+            renderQuickClientDropdown();
+            renderHistoryModal();
+            showToast('Client removed from directory');
+          }
+        });
+
+        document.getElementById('btnExportCsv').addEventListener('click', exportHistoryCsv);
+        document.getElementById('historyList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-hist-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-hist-action');
+          const id = btn.getAttribute('data-hist-id');
+          const found = savedInvoices.find((x) => x.id === id);
+          if (!found) return;
+          if (action === 'load') {
+            state = JSON.parse(JSON.stringify(found));
+            if (state.seller && !state.seller.logo) state.seller.logo = (loadStorage(STORAGE_KEY_SELLER, {}) || {}).logo || DEFAULT_LOGO_URI;
+            syncInputsFromState();
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            showToast(`Loaded ${state.invoiceNo}`);
+          } else if (action === 'duplicate') {
+            const copy = JSON.parse(JSON.stringify(found));
+            if (copy.seller && !copy.seller.logo) copy.seller.logo = (loadStorage(STORAGE_KEY_SELLER, {}) || {}).logo || DEFAULT_LOGO_URI;
+            copy.id = 'inv_' + Date.now();
+            copy.invoiceNo = nextInvoiceNumber();
+            copy.invoiceDate = todayStr();
+            state = copy;
+            syncInputsFromState();
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            showToast(`Duplicated as ${state.invoiceNo}`);
+          } else if (action === 'delete') {
+            savedInvoices = savedInvoices.filter((x) => x.id !== id);
+            saveStorage(STORAGE_KEY_HISTORY, savedInvoices);
+            cloudDeleteInvoice(id);
+            updateHistoryBadge();
+            renderHistoryModal();
+            showToast('Invoice deleted');
+          }
+        });
+
+        // Accent Color Switcher
+        document.querySelectorAll('.accent-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.accent = btn.getAttribute('data-accent') || '#0f172a';
+            document.querySelectorAll('.accent-btn').forEach((b) => b.classList.remove('ring-2', 'ring-slate-400', 'ring-offset-1'));
+            btn.classList.add('ring-2', 'ring-slate-400', 'ring-offset-1');
+            renderPreview();
+          });
+        });
+
+        // Mobile tabs
+        const tabEditor = document.getElementById('tabEditor');
+        const tabPreview = document.getElementById('tabPreview');
+        const editorPanel = document.getElementById('editorPanel');
+        const previewPanel = document.getElementById('previewPanel');
+        tabEditor.addEventListener('click', () => {
+          tabEditor.className = 'tab-active flex-1 rounded-lg py-1.5 text-xs font-semibold transition';
+          tabPreview.className = 'tab-inactive flex-1 rounded-lg py-1.5 text-xs font-semibold transition';
+          editorPanel.classList.remove('hidden');
+          previewPanel.classList.add('hidden');
+        });
+        tabPreview.addEventListener('click', () => {
+          tabPreview.className = 'tab-active flex-1 rounded-lg py-1.5 text-xs font-semibold transition';
+          tabEditor.className = 'tab-inactive flex-1 rounded-lg py-1.5 text-xs font-semibold transition';
+          editorPanel.classList.add('hidden');
+          previewPanel.classList.remove('hidden');
+        });
+
+        // Cloud Sync Modal Events
+        const cloudModal = document.getElementById('cloudSyncModal');
+        const cloudAuthErr = document.getElementById('cloudAuthError');
+        const cloudCfgMsg = document.getElementById('cloudConfigMsg');
+        const showCloudErr = (msg) => {
+          if (!cloudAuthErr) return;
+          if (!msg) { cloudAuthErr.classList.add('hidden'); cloudAuthErr.textContent = ''; return; }
+          cloudAuthErr.textContent = msg;
+          cloudAuthErr.classList.remove('hidden');
+        };
+        const showCloudCfgMsg = (msg, ok) => {
+          if (!cloudCfgMsg) return;
+          cloudCfgMsg.textContent = msg;
+          cloudCfgMsg.className = 'text-[11px] font-medium ' + (ok ? 'text-emerald-700' : 'text-red-700');
+        };
+
+        document.getElementById('btnOpenCloudSync').addEventListener('click', () => {
+          showCloudErr('');
+          cloudModal.classList.remove('hidden');
+          cloudModal.classList.add('flex');
+          if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        });
+        document.getElementById('btnCloseCloudSync').addEventListener('click', () => {
+          cloudModal.classList.add('hidden');
+          cloudModal.classList.remove('flex');
+        });
+        cloudModal.addEventListener('click', (e) => {
+          if (e.target === cloudModal) {
+            cloudModal.classList.add('hidden');
+            cloudModal.classList.remove('flex');
+          }
+        });
+
+        document.getElementById('btnGoogleSignIn').addEventListener('click', async () => {
+          if (!cloudState.auth) return showCloudErr('Firebase pehle connect karein.');
+          showCloudErr('');
+          const provider = new firebase.auth.GoogleAuthProvider();
+          try {
+            await cloudState.auth.signInWithPopup(provider);
+            showToast('Signed in with Google!');
+          } catch (err) {
+            if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+              try {
+                await cloudState.auth.signInWithRedirect(provider);
+              } catch (e2) {
+                showCloudErr(e2.message || 'Google Sign-In failed');
+              }
+            } else {
+              showCloudErr(err.message || 'Google Sign-In failed');
+            }
+          }
+        });
+
+        document.getElementById('btnEmailSignIn').addEventListener('click', async () => {
+          if (!cloudState.auth) return showCloudErr('Firebase pehle connect karein.');
+          const email = (document.getElementById('cloudEmail').value || '').trim();
+          const pwd = document.getElementById('cloudPassword').value || '';
+          if (!email || pwd.length < 6) return showCloudErr('Valid email aur min 6-character password daalein.');
+          showCloudErr('');
+          try {
+            await cloudState.auth.signInWithEmailAndPassword(email, pwd);
+            showToast('Signed in successfully!');
+          } catch (err) {
+            showCloudErr(err.message || 'Sign-In failed');
+          }
+        });
+
+        document.getElementById('btnEmailSignUp').addEventListener('click', async () => {
+          if (!cloudState.auth) return showCloudErr('Firebase pehle connect karein.');
+          const email = (document.getElementById('cloudEmail').value || '').trim();
+          const pwd = document.getElementById('cloudPassword').value || '';
+          if (!email || pwd.length < 6) return showCloudErr('Valid email aur min 6-character password daalein.');
+          showCloudErr('');
+          try {
+            await cloudState.auth.createUserWithEmailAndPassword(email, pwd);
+            showToast('Account created & signed in!');
+          } catch (err) {
+            showCloudErr(err.message || 'Account creation failed');
+          }
+        });
+
+        document.getElementById('btnCloudSignOut').addEventListener('click', async () => {
+          if (!cloudState.auth) return;
+          try {
+            await cloudState.auth.signOut();
+            showToast('Signed out');
+          } catch (err) {
+            showToast('Sign-out failed');
+          }
+        });
+
+        document.getElementById('btnCloudPushNow').addEventListener('click', () => {
+          pushLocalDataToCloud(true);
+        });
+
+        document.getElementById('btnSaveCloudConfig').addEventListener('click', () => {
+          const raw = document.getElementById('cloudConfigInput').value;
+          const parsed = parseFirebaseConfigText(raw);
+          if (!parsed) {
+            return showCloudCfgMsg('Invalid config — apiKey aur projectId dono zaroori hain.', false);
+          }
+          saveStorage(STORAGE_KEY_FIREBASE, parsed);
+          showCloudCfgMsg('Config saved! Connecting...', true);
+          initFirebaseCloud();
+          showToast('Firebase config saved');
+        });
+
+        document.getElementById('btnClearCloudConfig').addEventListener('click', () => {
+          try { localStorage.removeItem(STORAGE_KEY_FIREBASE); } catch (e) {}
+          detachCloudListeners();
+          cloudState.user = null;
+          cloudState.configured = false;
+          document.getElementById('cloudConfigInput').value = '';
+          setCloudStatusUI('local');
+          showCloudCfgMsg('Disconnected. Switched back to Local Mode.', true);
+          showToast('Switched to Local Mode');
+        });
+
+        document.getElementById('btnCopyRules').addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(FIRESTORE_RULES_SNIPPET);
+            showCloudCfgMsg('Firestore Security Rules copied!', true);
+            showToast('Security Rules copied');
+          } catch (e) {
+            const ta = document.createElement('textarea');
+            ta.value = FIRESTORE_RULES_SNIPPET;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e2) {}
+            document.body.removeChild(ta);
+            showCloudCfgMsg('Firestore Security Rules copied!', true);
+            showToast('Security Rules copied');
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+        syncInputsFromState();
+        bindEvents();
+        initFirebaseCloud();
+      });
+    })();
+  </script>
+</body>
+</html>
